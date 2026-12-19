@@ -3,7 +3,12 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BookLedger</title>
+  <title>FolioDesk — 藏書與書誌典藏</title>
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23274737'/%3E%3Crect x='15' y='13' width='34' height='38' rx='4' fill='%23f4f2ec'/%3E%3Cpath d='M23 13v38M29 22h12M29 29h12M29 36h8' stroke='%23274737' stroke-width='2.6' stroke-linecap='round'/%3E%3C/svg%3E"
+  />
   <style>
     :root {
       --bg: #f4f2ec;
@@ -16,17 +21,58 @@
       --accent: #274737;
       --accent-hover: #1e382b;
       --accent-soft: #e8efe9;
+      --warn: #8a5a14;
+      --warn-soft: #fbf4e6;
       --danger: #a62626;
       --danger-soft: #fdf2f2;
       --tag-bg: #efede6;
+      --cat-badge-bg: #f3efe6;
+      --cat-badge-ink: #463c2b;
+      --cover-placeholder-bg: #eae6dd;
+      --header-bg: rgba(255, 255, 255, 0.94);
+      --backdrop-bg: rgba(20, 20, 17, 0.56);
       --radius-lg: 14px;
       --radius-md: 10px;
       --radius-sm: 8px;
-      --shadow-sm: 0 1px 3px rgba(24, 24, 20, 0.04);
-      --shadow-md: 0 10px 26px rgba(24, 24, 20, 0.08);
+      --shadow-sm: 0 1px 2px rgba(24, 24, 20, 0.04);
+      --shadow-md: 0 12px 28px rgba(24, 24, 20, 0.09);
+    }
+
+    :root[data-theme="dark"] {
+      --bg: #141412;
+      --surface: #1c1c19;
+      --surface-subtle: #24231f;
+      --ink: #eceae2;
+      --muted: #a3a095;
+      --line: #302e28;
+      --line-strong: #434037;
+      --accent: #7cb394;
+      --accent-hover: #92c4a8;
+      --accent-soft: rgba(124, 179, 148, 0.14);
+      --warn: #dfb065;
+      --warn-soft: rgba(223, 176, 101, 0.14);
+      --danger: #e07676;
+      --danger-soft: rgba(224, 118, 118, 0.14);
+      --tag-bg: #2a2924;
+      --cat-badge-bg: #2b2720;
+      --cat-badge-ink: #d7ccb7;
+      --cover-placeholder-bg: #252420;
+      --header-bg: rgba(28, 28, 25, 0.92);
+      --backdrop-bg: rgba(8, 8, 7, 0.72);
+      --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.28);
+      --shadow-md: 0 14px 32px rgba(0, 0, 0, 0.45);
     }
 
     * { box-sizing: border-box; }
+
+    /* 保留滑動能力並隱藏捲軸 */
+    .no-scrollbar {
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
 
     body {
       margin: 0;
@@ -35,19 +81,24 @@
       color: var(--ink);
       line-height: 1.55;
       -webkit-font-smoothing: antialiased;
+      transition: background 0.18s ease, color 0.18s ease;
+    }
+
+    .tabular-nums {
+      font-variant-numeric: tabular-nums;
     }
 
     header {
       position: sticky;
       top: 0;
       z-index: 40;
-      background: rgba(255, 255, 255, 0.94);
-      backdrop-filter: blur(8px);
+      background: var(--header-bg);
+      backdrop-filter: blur(10px);
       border-bottom: 1px solid var(--line);
-      padding: 14px 24px;
+      padding: 12px 24px;
       display: flex;
       flex-wrap: wrap;
-      gap: 14px;
+      gap: 12px;
       align-items: center;
       justify-content: space-between;
     }
@@ -56,20 +107,20 @@
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      gap: 14px;
+      gap: 12px;
     }
 
     header h1 {
       margin: 0;
-      font-size: 1.15rem;
+      font-size: 1.12rem;
       font-weight: 700;
-      letter-spacing: 0.01em;
+      letter-spacing: 0.02em;
     }
 
     .stats-bar {
       display: flex;
       flex-wrap: wrap;
-      gap: 8px;
+      gap: 6px;
     }
 
     .stat-pill {
@@ -79,10 +130,28 @@
       padding: 3px 11px;
       font-size: 0.8rem;
       color: var(--muted);
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      transition: background 0.14s ease, border-color 0.14s ease, color 0.14s ease;
+    }
+
+    .stat-pill:hover {
+      border-color: var(--line-strong);
+      color: var(--ink);
+      background: var(--tag-bg);
+    }
+
+    .stat-pill.active {
+      background: var(--accent-soft);
+      border-color: var(--accent);
+      color: var(--accent);
+      font-weight: 600;
     }
 
     .stat-pill strong {
-      color: var(--ink);
+      color: inherit;
       font-weight: 700;
     }
 
@@ -93,6 +162,29 @@
       align-items: center;
     }
 
+    .theme-switch {
+      display: inline-flex;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background: var(--surface-subtle);
+    }
+
+    .theme-switch button {
+      border: none;
+      border-radius: 0;
+      padding: 6px 9px;
+      font-size: 0.78rem;
+      background: transparent;
+      color: var(--muted);
+    }
+
+    .theme-switch button.active {
+      background: var(--accent-soft);
+      color: var(--accent);
+      font-weight: 600;
+    }
+
     button, .btn {
       border: 1px solid var(--line);
       background: var(--surface);
@@ -100,7 +192,7 @@
       padding: 8px 13px;
       border-radius: var(--radius-sm);
       cursor: pointer;
-      font-size: 0.88rem;
+      font-size: 0.86rem;
       font-weight: 500;
       display: inline-flex;
       align-items: center;
@@ -121,7 +213,7 @@
 
     button.primary {
       background: var(--accent);
-      color: #fff;
+      color: var(--surface);
       border-color: var(--accent);
       font-weight: 600;
     }
@@ -148,38 +240,91 @@
 
     button.danger-text:hover {
       background: var(--danger-soft);
-      border-color: #f3c6c6;
+      border-color: transparent;
     }
 
-    main {
-      max-width: 1380px;
-      margin: 22px auto;
-      padding: 0 20px 56px;
-      display: grid;
-      grid-template-columns: 430px minmax(0, 1fr);
-      gap: 24px;
-      align-items: start;
+    .mobile-quick-bar {
+      display: none;
+      margin: 12px 16px 0;
+      gap: 8px;
     }
 
     @media (max-width: 980px) {
-      main { grid-template-columns: 1fr; }
+      .mobile-quick-bar {
+        display: flex;
+      }
+    }
+
+    main {
+      max-width: 1400px;
+      margin: 18px auto 0;
+      padding: 0 22px 24px;
+      display: grid;
+      grid-template-columns: 428px minmax(0, 1fr);
+      gap: 28px;
+      align-items: start;
+    }
+
+    @media (min-width: 981px) {
+      main {
+        height: calc(100dvh - 76px);
+        overflow: hidden;
+      }
+
+      .form-card {
+        height: 100%;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+      }
+      .form-card::-webkit-scrollbar {
+        display: none;
+      }
+
+      #shelfSection {
+        height: 100%;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        padding-right: 2px;
+        padding-bottom: 32px;
+        scrollbar-width: none;
+        -ms-overflow-style: none;
+      }
+      #shelfSection::-webkit-scrollbar {
+        display: none;
+      }
+    }
+
+    @media (max-width: 980px) {
+      main {
+        grid-template-columns: 1fr;
+        margin-top: 12px;
+        padding: 0 16px 56px;
+        gap: 18px;
+      }
     }
 
     .card {
       background: var(--surface);
       border: 1px solid var(--line);
       border-radius: var(--radius-lg);
-      padding: 20px;
+      padding: 22px;
       box-shadow: var(--shadow-sm);
     }
 
-    .form-card {
-      position: sticky;
-      top: 76px;
-    }
-
     @media (max-width: 980px) {
-      .form-card { position: static; }
+      .form-card.collapsed #bookForm {
+        display: none;
+      }
+      .form-card.collapsed {
+        padding-bottom: 14px;
+      }
+      .form-card.collapsed .form-header {
+        margin-bottom: 0;
+        padding-bottom: 0;
+        border-bottom: none;
+      }
     }
 
     .form-header {
@@ -187,21 +332,42 @@
       align-items: center;
       justify-content: space-between;
       gap: 8px;
-      margin-bottom: 14px;
-      padding-bottom: 10px;
+      margin-bottom: 16px;
+      padding-bottom: 12px;
       border-bottom: 1px solid var(--line);
+    }
+
+    .form-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      flex-wrap: wrap;
     }
 
     .form-header h2 {
       margin: 0;
-      font-size: 1.05rem;
+      font-size: 1.04rem;
       font-weight: 700;
     }
 
+    .mode-pill {
+      font-size: 0.73rem;
+      font-weight: 600;
+      padding: 2px 8px;
+      border-radius: 999px;
+      background: var(--accent-soft);
+      color: var(--accent);
+    }
+
+    .mode-pill.editing {
+      background: var(--warn-soft);
+      color: var(--warn);
+    }
+
     .form-section {
-      margin-bottom: 16px;
-      padding-bottom: 14px;
-      border-bottom: 1px dashed var(--line);
+      margin-bottom: 18px;
+      padding-bottom: 16px;
+      border-bottom: 1px solid var(--line);
     }
 
     .form-section:last-of-type {
@@ -211,12 +377,11 @@
     }
 
     .section-label {
-      font-size: 0.76rem;
+      font-size: 0.75rem;
       font-weight: 700;
       letter-spacing: 0.06em;
-      color: var(--accent);
-      text-transform: uppercase;
-      margin-bottom: 10px;
+      color: var(--muted);
+      margin-bottom: 11px;
     }
 
     .field {
@@ -228,8 +393,11 @@
     }
 
     .field label.field-title {
-      display: block;
-      font-size: 0.82rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 6px;
+      font-size: 0.81rem;
       font-weight: 500;
       color: var(--muted);
       margin-bottom: 4px;
@@ -249,17 +417,18 @@
       padding: 8px 11px;
       border: 1px solid var(--line);
       border-radius: var(--radius-sm);
-      font-size: 0.9rem;
+      font-size: 0.89rem;
       font-family: inherit;
       color: var(--ink);
-      background: var(--surface);
-      transition: border-color 0.14s ease, box-shadow 0.14s ease;
+      background: var(--surface-subtle);
+      transition: border-color 0.14s ease, box-shadow 0.14s ease, background 0.14s ease;
     }
 
     input:focus,
     select:focus,
     textarea:focus {
       outline: none;
+      background: var(--surface);
       border-color: var(--accent);
       box-shadow: 0 0 0 3px var(--accent-soft);
     }
@@ -287,14 +456,26 @@
 
     .creator-row {
       display: grid;
-      grid-template-columns: 106px minmax(0, 1fr) auto;
-      gap: 6px;
+      grid-template-columns: 100px minmax(0, 1fr) auto;
+      gap: 5px;
       align-items: center;
     }
 
     .creator-row select {
-      padding: 8px 8px;
-      font-size: 0.84rem;
+      padding: 8px 7px;
+      font-size: 0.83rem;
+    }
+
+    .row-btn-group {
+      display: inline-flex;
+      gap: 3px;
+    }
+
+    .mini-icon-btn {
+      padding: 6px 7px;
+      font-size: 0.78rem;
+      line-height: 1;
+      border-radius: 6px;
     }
 
     .format-preview {
@@ -302,7 +483,7 @@
       font-size: 0.78rem;
       color: var(--muted);
       background: var(--surface-subtle);
-      border: 1px dashed var(--line);
+      border: 1px solid var(--line);
       border-radius: 6px;
       padding: 6px 9px;
       word-break: break-word;
@@ -320,14 +501,23 @@
     .search-link {
       color: var(--accent);
       text-decoration: none;
-      border-bottom: 1px solid rgba(39, 71, 55, 0.35);
+      border-bottom: 1px solid var(--line-strong);
       font-weight: 500;
+      display: inline-flex;
+      align-items: center;
+      gap: 2px;
       transition: color 0.12s ease, border-color 0.12s ease;
+    }
+
+    .search-link::after {
+      content: "↗";
+      font-size: 0.72rem;
+      opacity: 0.75;
     }
 
     .search-link:hover {
       color: var(--accent-hover);
-      border-bottom-color: var(--accent-hover);
+      border-bottom-color: var(--accent);
     }
 
     .cat-manager {
@@ -337,23 +527,44 @@
       padding: 10px 12px;
     }
 
-    .cat-add-row {
+    .cat-top-bar {
       display: grid;
       grid-template-columns: minmax(0, 1fr) auto;
       gap: 6px;
-      margin-bottom: 10px;
+      margin-bottom: 8px;
+    }
+
+    .cat-tools-row {
+      display: flex;
+      gap: 6px;
+      align-items: center;
+      margin-bottom: 9px;
+    }
+
+    .cat-tools-row input[type="search"] {
+      padding: 5px 9px;
+      font-size: 0.8rem;
+      flex: 1;
     }
 
     .cat-chip-list {
       display: flex;
       flex-wrap: wrap;
-      gap: 7px;
+      gap: 6px;
+      max-height: 144px;
+      overflow-y: auto;
+      padding-right: 2px;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .cat-chip-list::-webkit-scrollbar {
+      display: none;
     }
 
     .cat-chip {
       display: inline-flex;
       align-items: center;
-      gap: 4px;
+      gap: 3px;
       background: var(--surface);
       border: 1px solid var(--line);
       border-radius: 999px;
@@ -394,7 +605,7 @@
       background: transparent;
       color: var(--muted);
       padding: 0 3px;
-      font-size: 0.78rem;
+      font-size: 0.76rem;
       line-height: 1;
       border-radius: 999px;
       cursor: pointer;
@@ -423,12 +634,12 @@
     }
 
     .thumb-preview {
-      width: 60px;
-      height: 80px;
+      width: 58px;
+      height: 78px;
       border-radius: 6px;
       object-fit: cover;
       border: 1px solid var(--line);
-      background: #eae6dd;
+      background: var(--cover-placeholder-bg);
       flex-shrink: 0;
     }
 
@@ -446,14 +657,13 @@
     }
 
     .thumb-hint {
-      font-size: 0.76rem;
+      font-size: 0.75rem;
       color: var(--muted);
-      line-height: 1.4;
     }
 
     .link-row {
       display: grid;
-      grid-template-columns: 108px minmax(0, 1fr) auto;
+      grid-template-columns: 102px minmax(0, 1fr) auto;
       gap: 6px;
       margin-bottom: 8px;
     }
@@ -473,7 +683,7 @@
 
     .toast {
       margin-top: 10px;
-      font-size: 0.84rem;
+      font-size: 0.83rem;
       font-weight: 500;
       color: var(--accent);
       min-height: 20px;
@@ -487,7 +697,7 @@
       background: var(--surface);
       border: 1px solid var(--line);
       border-radius: var(--radius-lg);
-      padding: 15px 18px;
+      padding: 16px 18px;
       margin-bottom: 18px;
       box-shadow: var(--shadow-sm);
     }
@@ -501,7 +711,7 @@
 
     .search-row input[type="search"] {
       padding: 10px 40px 10px 14px;
-      font-size: 0.95rem;
+      font-size: 0.93rem;
       border-radius: var(--radius-md);
       border-color: var(--line-strong);
     }
@@ -530,10 +740,33 @@
 
     .filter-grid select {
       width: auto;
-      min-width: 132px;
-      flex: 1 1 132px;
+      min-width: 112px;
+      flex: 1 1 112px;
       padding: 7px 10px;
-      font-size: 0.86rem;
+      font-size: 0.84rem;
+    }
+
+    .view-switch {
+      display: inline-flex;
+      border: 1px solid var(--line);
+      border-radius: var(--radius-sm);
+      overflow: hidden;
+      background: var(--surface-subtle);
+    }
+
+    .view-switch button {
+      border: none;
+      border-radius: 0;
+      padding: 6px 10px;
+      font-size: 0.8rem;
+      background: transparent;
+      color: var(--muted);
+    }
+
+    .view-switch button.active {
+      background: var(--accent);
+      color: var(--surface);
+      font-weight: 600;
     }
 
     .toolbar-meta {
@@ -548,23 +781,24 @@
 
     .thumb-shelf {
       display: grid;
-      grid-template-columns: repeat(auto-fill, minmax(134px, 1fr));
-      gap: 15px;
+      grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
+      gap: 16px;
     }
 
     @media (max-width: 600px) {
       .thumb-shelf {
-        grid-template-columns: repeat(auto-fill, minmax(102px, 1fr));
+        grid-template-columns: repeat(auto-fill, minmax(104px, 1fr));
         gap: 11px;
       }
     }
 
     .thumb-tile {
+      position: relative;
       aspect-ratio: 3 / 4;
       border-radius: var(--radius-md);
       overflow: hidden;
       border: 1px solid var(--line);
-      background: #eae6dd;
+      background: var(--cover-placeholder-bg);
       cursor: pointer;
       padding: 0;
       display: block;
@@ -572,10 +806,12 @@
       transition: transform 0.16s ease, box-shadow 0.16s ease, border-color 0.16s ease;
     }
 
-    .thumb-tile:hover {
+    .thumb-tile:hover,
+    .thumb-tile:focus-visible {
       transform: translateY(-3px);
       box-shadow: var(--shadow-md);
       border-color: var(--accent);
+      outline: none;
     }
 
     .thumb-tile img {
@@ -585,25 +821,129 @@
       display: block;
     }
 
+    .tile-hover-bar {
+      position: absolute;
+      inset: auto 0 0 0;
+      padding: 20px 9px 8px;
+      background: linear-gradient(to top, rgba(16, 16, 14, 0.9), rgba(16, 16, 14, 0));
+      color: #f4f2ec;
+      text-align: left;
+      opacity: 0;
+      transition: opacity 0.15s ease;
+      pointer-events: none;
+    }
+
+    .thumb-tile:hover .tile-hover-bar,
+    .thumb-tile:focus-visible .tile-hover-bar {
+      opacity: 1;
+    }
+
+    .tile-hover-title {
+      font-size: 0.75rem;
+      font-weight: 600;
+      line-height: 1.25;
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+
+    .tile-hover-sub {
+      margin-top: 2px;
+      font-size: 0.68rem;
+      color: rgba(244, 242, 236, 0.82);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .list-shelf {
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .list-row-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 10px 14px;
+      display: grid;
+      grid-template-columns: 42px minmax(0, 1fr) auto;
+      gap: 14px;
+      align-items: center;
+      cursor: pointer;
+      box-shadow: var(--shadow-sm);
+      transition: border-color 0.14s ease, background 0.14s ease;
+    }
+
+    .list-row-card:hover {
+      border-color: var(--accent);
+      background: var(--surface-subtle);
+    }
+
+    .list-thumb {
+      width: 42px;
+      height: 56px;
+      border-radius: 5px;
+      object-fit: cover;
+      border: 1px solid var(--line);
+      background: var(--cover-placeholder-bg);
+      display: block;
+    }
+
+    .list-main-title {
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: var(--ink);
+      margin-bottom: 2px;
+    }
+
+    .list-sub-meta {
+      font-size: 0.79rem;
+      color: var(--muted);
+      display: flex;
+      flex-wrap: wrap;
+      gap: 10px;
+    }
+
+    .list-right-badges {
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      flex-wrap: wrap;
+      gap: 5px;
+    }
+
+    @media (max-width: 620px) {
+      .list-row-card {
+        grid-template-columns: 40px minmax(0, 1fr);
+      }
+      .list-right-badges {
+        grid-column: 1 / -1;
+        justify-content: flex-start;
+      }
+    }
+
     .empty-state {
       grid-column: 1 / -1;
       text-align: center;
-      padding: 44px 24px;
+      padding: 46px 24px;
       color: var(--muted);
     }
 
     .empty-state strong {
       display: block;
-      font-size: 1rem;
+      font-size: 0.98rem;
       color: var(--ink);
-      margin-bottom: 6px;
+      margin-bottom: 4px;
     }
 
     .modal-backdrop {
       position: fixed;
       inset: 0;
-      background: rgba(20, 20, 17, 0.56);
-      backdrop-filter: blur(2px);
+      background: var(--backdrop-bg);
+      backdrop-filter: blur(3px);
       display: none;
       align-items: center;
       justify-content: center;
@@ -619,12 +959,17 @@
       background: var(--surface);
       border: 1px solid var(--line);
       border-radius: var(--radius-lg);
-      max-width: 660px;
+      max-width: 670px;
       width: 100%;
       max-height: 88vh;
       overflow-y: auto;
-      padding: 22px;
+      padding: 24px;
       box-shadow: var(--shadow-md);
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    .modal-card::-webkit-scrollbar {
+      display: none;
     }
 
     .modal-header {
@@ -639,14 +984,14 @@
 
     .modal-title {
       margin: 0;
-      font-size: 1.16rem;
+      font-size: 1.15rem;
       font-weight: 700;
     }
 
     .modal-grid {
       display: grid;
       grid-template-columns: 148px minmax(0, 1fr);
-      gap: 18px;
+      gap: 20px;
       align-items: start;
     }
 
@@ -660,18 +1005,36 @@
       object-fit: cover;
       border-radius: var(--radius-sm);
       border: 1px solid var(--line);
+      background: var(--cover-placeholder-bg);
     }
 
     .meta-list {
       font-size: 0.88rem;
       color: var(--muted);
       display: grid;
-      gap: 5px;
+      gap: 6px;
     }
 
     .meta-list span strong {
       color: var(--ink);
       font-weight: 600;
+    }
+
+    .quick-filter-btn {
+      border: none;
+      background: transparent;
+      color: var(--accent);
+      padding: 0 2px;
+      font-size: inherit;
+      font-weight: 500;
+      text-decoration: underline;
+      text-underline-offset: 2px;
+      cursor: pointer;
+      display: inline;
+    }
+    .quick-filter-btn:hover {
+      background: transparent;
+      color: var(--accent-hover);
     }
 
     .badges {
@@ -686,7 +1049,7 @@
       color: var(--ink);
       padding: 3px 9px;
       border-radius: 999px;
-      font-size: 0.78rem;
+      font-size: 0.77rem;
     }
 
     .badge.status {
@@ -696,8 +1059,8 @@
     }
 
     .badge.cat-badge {
-      background: #f3efe6;
-      color: #463c2b;
+      background: var(--cat-badge-bg);
+      color: var(--cat-badge-ink);
       font-weight: 500;
     }
 
@@ -707,10 +1070,16 @@
       font-weight: 600;
     }
 
+    .badge.incomplete {
+      background: var(--warn-soft);
+      color: var(--warn);
+      font-weight: 600;
+    }
+
     .ext-links {
       margin-top: 14px;
       padding-top: 12px;
-      border-top: 1px dashed var(--line);
+      border-top: 1px solid var(--line);
       display: flex;
       flex-wrap: wrap;
       gap: 8px;
@@ -720,7 +1089,7 @@
       display: inline-flex;
       align-items: center;
       gap: 4px;
-      font-size: 0.82rem;
+      font-size: 0.81rem;
       padding: 5px 10px;
       border-radius: 7px;
       border: 1px solid var(--line);
@@ -736,8 +1105,9 @@
     }
 
     .notes-box {
-      margin-top: 14px;
-      font-size: 0.88rem;
+      margin-top: 16px;
+      font-size: 0.89rem;
+      line-height: 1.68;
       background: var(--surface-subtle);
       border: 1px solid var(--line);
       padding: 12px 14px;
@@ -759,10 +1129,15 @@
 <body>
   <header>
     <div class="brand-group">
-      <h1>書籍蒐集系統</h1>
-      <div id="statsBar" class="stats-bar"></div>
+      <h1>FolioDesk</h1>
+      <div id="statsBar" class="stats-bar tabular-nums"></div>
     </div>
     <div class="header-actions">
+      <div class="theme-switch" role="group" aria-label="外觀主題">
+        <button type="button" id="themeSystemBtn" onclick="setThemePreference('system')">系統</button>
+        <button type="button" id="themeLightBtn" onclick="setThemePreference('light')">淺色</button>
+        <button type="button" id="themeDarkBtn" onclick="setThemePreference('dark')">暗色</button>
+      </div>
       <button type="button" onclick="exportJSON()">匯出 JSON</button>
       <label class="btn">
         匯入 JSON <input type="file" accept=".json" style="display:none" onchange="importJSON(event)" />
@@ -770,11 +1145,21 @@
     </div>
   </header>
 
+  <div class="mobile-quick-bar">
+    <button type="button" style="flex:1" onclick="toggleMobileForm()">
+      <span id="mobileFormToggleLabel">收合建檔欄</span>
+    </button>
+    <button type="button" style="flex:1" onclick="scrollToShelf()">前往書架</button>
+  </div>
+
   <main>
-    <section class="card form-card">
+    <section id="formCard" class="card form-card">
       <div class="form-header">
-        <h2 id="formTitle">新增書目（手動建檔）</h2>
-        <button type="button" class="ghost" onclick="resetForm()">清空表單</button>
+        <div class="form-title-wrap">
+          <h2 id="formTitle">新增書目</h2>
+          <span id="formModeBadge" class="mode-pill">建檔</span>
+        </div>
+        <button type="button" class="ghost" onclick="confirmResetForm()">清空</button>
       </div>
 
       <form id="bookForm" onsubmit="saveBook(event)">
@@ -783,56 +1168,64 @@
         <input type="hidden" id="hasCustomThumb" value="0" />
 
         <div class="form-section">
-          <div class="section-label">一、基本書目</div>
+          <div class="section-label">基本書目</div>
           <div class="field">
-            <label class="field-title" for="title">完整書名 <span class="req-star">*</span></label>
-            <input type="text" id="title" required placeholder="輸入完整書名（含副標更佳）" />
+            <label class="field-title" for="title">
+              <span>書名 <span class="req-star">*</span></span>
+            </label>
+            <input type="text" id="title" required placeholder="完整書名（含副標）" />
           </div>
 
           <div class="field">
-            <label class="field-title">作者欄位（可逐筆新增多筆，系統自動統一排版）</label>
+            <label class="field-title">
+              <span>創作者／人員</span>
+            </label>
             <div id="creatorsContainer" class="creator-list"></div>
             <div class="link-actions">
-              <button type="button" style="padding:6px 10px; font-size:0.82rem;" onclick="addCreatorRow('作者', '')">＋ 新增人員</button>
+              <button type="button" style="padding:6px 10px; font-size:0.81rem;" onclick="addCreatorRow('作者', '')">＋ 新增人員</button>
             </div>
-            <div id="creatorFormatPreview" class="format-preview">統整顯示：—</div>
+            <div id="creatorFormatPreview" class="format-preview">著錄預覽：<strong>—</strong></div>
           </div>
 
           <div class="row-2">
             <div class="field">
-              <label class="field-title" for="publisherName">出版社</label>
-              <input type="text" id="publisherName" placeholder="例如：某某出版" oninput="updateImprintPreview()" />
+              <label class="field-title" for="publisherName"><span>出版社</span></label>
+              <input type="text" id="publisherName" placeholder="出版社名稱" oninput="updateImprintPreview()" />
             </div>
             <div class="field">
-              <label class="field-title" for="publishYear">出版年</label>
-              <input type="text" id="publishYear" placeholder="例如：2024 或 2024.05" oninput="updateImprintPreview()" />
+              <label class="field-title" for="publishYear"><span>出版年</span></label>
+              <input type="text" id="publishYear" class="tabular-nums" placeholder="YYYY 或 YYYY.MM" oninput="updateImprintPreview()" />
             </div>
           </div>
-          <div id="imprintFormatPreview" class="format-preview">出版社／出版年統整：—</div>
+          <div id="imprintFormatPreview" class="format-preview">出版資訊：<strong>—</strong></div>
 
           <div class="field" style="margin-top:11px;">
-            <label class="field-title" for="isbn">ISBN 編號（無 ISBN 或絕版／自印可留空）</label>
-            <input type="text" id="isbn" placeholder="例如：978957..." />
+            <label class="field-title" for="isbn"><span>ISBN</span></label>
+            <input type="text" id="isbn" class="tabular-nums" placeholder="無 ISBN 或自印可留空" />
           </div>
         </div>
 
         <div class="form-section">
-          <div class="section-label">二、分類（可複選）、版次與典藏</div>
+          <div class="section-label">分類、版次與館藏</div>
           <div class="field">
-            <label class="field-title">書目分類（可勾選多個分類，也可新增／刪除分類）</label>
+            <label class="field-title"><span>分類標籤（可複選）</span></label>
             <div class="cat-manager">
-              <div class="cat-add-row">
-                <input type="text" id="newCategoryName" placeholder="輸入新分類名稱（新增後會自動勾選）..." onkeydown="if(event.key==='Enter'){event.preventDefault();addCategory();}" />
-                <button type="button" style="padding:7px 11px; font-size:0.82rem;" onclick="addCategory()">＋ 新增分類</button>
+              <div class="cat-top-bar">
+                <input type="text" id="newCategoryName" placeholder="新增分類..." onkeydown="if(event.key==='Enter'){event.preventDefault();addCategory();}" />
+                <button type="button" style="padding:7px 11px; font-size:0.81rem;" onclick="addCategory()">＋ 新增</button>
+              </div>
+              <div class="cat-tools-row">
+                <input type="search" id="categoryFilterKeyword" placeholder="篩選標籤..." oninput="renderCategoryControls(false)" />
+                <button type="button" class="ghost" style="padding:4px 8px; font-size:0.77rem;" onclick="clearSelectedCategories()">清除勾選</button>
               </div>
               <div id="categoryChips" class="cat-chip-list"></div>
-              <div id="selectedCategorySummary" class="selected-cat-summary">已選分類：未指定</div>
+              <div id="selectedCategorySummary" class="selected-cat-summary">已選：未指定</div>
             </div>
           </div>
 
           <div class="row-2">
             <div class="field">
-              <label class="field-title" for="status">典藏狀態</label>
+              <label class="field-title" for="status"><span>館藏狀態</span></label>
               <select id="status">
                 <option value="已入手">已入手</option>
                 <option value="待購清單">待購清單</option>
@@ -841,100 +1234,128 @@
               </select>
             </div>
             <div class="field">
-              <label class="field-title" for="location">存放位置</label>
-              <input type="text" id="location" placeholder="書櫃 A / 第 2 層" />
+              <label class="field-title" for="location"><span>架位</span></label>
+              <input type="text" id="location" placeholder="書櫃 / 層架" />
             </div>
           </div>
 
           <div class="row-2">
             <div class="field">
-              <label class="field-title" for="edition">版次／裝幀</label>
-              <input type="text" id="edition" placeholder="初版一刷、再版、精裝" />
+              <label class="field-title" for="edition"><span>版次／裝幀</span></label>
+              <input type="text" id="edition" placeholder="初版、精裝..." />
             </div>
             <div class="field">
-              <label class="field-title" for="condition">書況</label>
-              <input type="text" id="condition" placeholder="全新、近全新、泛黃、書斑" />
+              <label class="field-title" for="condition"><span>書況</span></label>
+              <input type="text" id="condition" placeholder="全新、近新、泛黃..." />
             </div>
           </div>
         </div>
 
         <div class="form-section">
-          <div class="section-label">三、書封縮圖與連結</div>
+          <div class="section-label">書封與連結</div>
           <div class="field">
-            <label class="field-title">書封縮圖</label>
+            <label class="field-title"><span>書封縮圖</span></label>
             <div class="thumb-box">
               <img id="formThumbPreview" class="thumb-preview" alt="書封預覽" />
               <div class="thumb-controls">
                 <div class="thumb-btns">
-                  <label class="btn" style="padding:6px 10px; font-size:0.82rem;">
-                    上傳書封圖 <input type="file" accept="image/*" style="display:none" onchange="handleCustomThumbUpload(event)" />
+                  <label class="btn" style="padding:6px 10px; font-size:0.81rem;">
+                    上傳圖片 <input type="file" accept="image/*" style="display:none" onchange="handleCustomThumbUpload(event)" />
                   </label>
-                  <button type="button" style="padding:6px 10px; font-size:0.82rem;" onclick="clearCustomThumb()">改用自動書封</button>
+                  <button type="button" id="toggleThumbModeBtn" style="padding:6px 10px; font-size:0.81rem;" onclick="toggleCustomThumbPreview()">自動書封</button>
                 </div>
-                <div class="thumb-hint">未上傳圖片時，會依書名、作者與分類自動產生書封縮圖。</div>
+                <div id="thumbStatusHint" class="thumb-hint">自動書封</div>
               </div>
             </div>
           </div>
 
           <div class="field">
-            <label class="field-title">外部連結（可自行貼網址，或一鍵帶入搜尋頁）</label>
+            <label class="field-title"><span>外部連結</span></label>
             <div id="linksContainer"></div>
             <div class="link-actions">
-              <button type="button" style="padding:6px 10px; font-size:0.82rem;" onclick="addLinkRow('購買連結', '')">＋ 新增連結</button>
-              <button type="button" style="padding:6px 10px; font-size:0.82rem;" onclick="fillSearchTemplatesByTitle()">填入書名檢索連結</button>
+              <button type="button" style="padding:6px 10px; font-size:0.81rem;" onclick="addLinkRow('購買連結', '')">＋ 新增連結</button>
+              <button type="button" style="padding:6px 10px; font-size:0.81rem;" onclick="fillSearchTemplatesByTitle()">帶入檢索連結</button>
             </div>
           </div>
         </div>
 
         <div class="form-section">
-          <div class="section-label">四、閱讀與版權筆記</div>
+          <div class="section-label">書誌與閱讀筆記</div>
           <div class="field">
-            <label class="field-title" for="notes">筆記／備註</label>
-            <textarea id="notes" placeholder="記錄入手價格、版權頁細節、閱讀心得或借閱備註..."></textarea>
+            <label class="field-title" for="notes"><span>筆記</span></label>
+            <textarea id="notes" placeholder="版權頁細節、入手紀錄、閱讀眉批..."></textarea>
           </div>
         </div>
 
         <div class="form-footer">
-          <button type="submit" class="primary" style="flex:1">儲存書目</button>
-          <button type="button" onclick="resetForm()">清空</button>
+          <button type="submit" id="submitBookBtn" class="primary" style="flex:1">儲存書目</button>
+          <button type="button" onclick="confirmResetForm()">重設</button>
         </div>
         <div id="formToast" class="toast" aria-live="polite"></div>
       </form>
     </section>
 
-    <section>
+    <section id="shelfSection">
       <div class="toolbar">
         <div class="search-row">
           <input
             type="search"
             id="searchInput"
-            placeholder="搜尋書名、原文作者、作者、譯者、編者、繪者、攝影、出版社、出版年、ISBN、分類或筆記..."
+            placeholder="檢索書名、創作者、出版社、出版年、ISBN、分類、架位或筆記..."
             oninput="renderBooks()"
           />
-          <button type="button" class="clear-btn" title="清除搜尋" onclick="clearSearch()">✕</button>
+          <button type="button" class="clear-btn" title="清除檢索" onclick="clearSearch()">✕</button>
         </div>
         <div class="filter-grid">
-          <select id="filterStatus" onchange="renderBooks()" aria-label="篩選狀態">
+          <select id="filterStatus" onchange="renderBooks()" aria-label="狀態篩選">
             <option value="">全部狀態</option>
             <option value="已入手">已入手</option>
             <option value="待購清單">待購清單</option>
             <option value="借出中">借出中</option>
             <option value="已出讓">已出讓</option>
           </select>
-          <select id="filterCategory" onchange="renderBooks()" aria-label="篩選分類">
+          <select id="filterCategory" onchange="renderBooks()" aria-label="分類篩選">
             <option value="">全部分類</option>
           </select>
-          <select id="filterIsbn" onchange="renderBooks()" aria-label="篩選 ISBN 狀態">
+          <select id="filterPublisher" onchange="renderBooks()" aria-label="出版社篩選">
+            <option value="">全部出版社</option>
+          </select>
+          <select id="filterLocation" onchange="renderBooks()" aria-label="架位篩選">
+            <option value="">全部架位</option>
+          </select>
+          <select id="filterYearRange" onchange="renderBooks()" aria-label="出版年份區間">
+            <option value="">全部年份</option>
+            <option value="2020_up">2020 及之後</option>
+            <option value="2010_2019">2010–2019</option>
+            <option value="2000_2009">2000–2009</option>
+            <option value="before_2000">2000 以前</option>
+            <option value="no_year">未填年份</option>
+          </select>
+          <select id="filterCompleteness" onchange="renderBooks()" aria-label="書目完整度篩選">
+            <option value="">全部完整度</option>
+            <option value="incomplete">有缺漏欄位</option>
+            <option value="complete">資料齊全</option>
+          </select>
+          <select id="filterIsbn" onchange="renderBooks()" aria-label="ISBN 篩選">
             <option value="">全部 ISBN</option>
             <option value="has_isbn">有 ISBN</option>
-            <option value="no_isbn">無 ISBN／未填</option>
+            <option value="no_isbn">無 ISBN</option>
           </select>
-          <select id="sortOrder" onchange="renderBooks()" aria-label="排序方式">
-            <option value="updated_desc">排序：最近更新</option>
-            <option value="title_asc">排序：書名（A–Z／筆畫）</option>
-            <option value="status_asc">排序：典藏狀態</option>
+          <select id="filterNotes" onchange="renderBooks()" aria-label="筆記篩選">
+            <option value="">全部筆記</option>
+            <option value="has_notes">有筆記</option>
+            <option value="no_notes">無筆記</option>
           </select>
-          <div class="toolbar-meta">
+          <select id="sortOrder" onchange="renderBooks()" aria-label="排序">
+            <option value="updated_desc">最近更新</option>
+            <option value="title_asc">書名排序</option>
+            <option value="status_asc">館藏狀態</option>
+          </select>
+          <div class="view-switch" role="group" aria-label="檢視模式">
+            <button type="button" id="viewGridBtn" class="active" onclick="setViewMode('grid')">書封牆</button>
+            <button type="button" id="viewListBtn" onclick="setViewMode('list')">清單</button>
+          </div>
+          <div class="toolbar-meta tabular-nums">
             <span id="resultCount">0 本</span>
             <button type="button" class="ghost" style="padding:4px 8px; font-size:0.8rem;" onclick="resetFilters()">重設</button>
           </div>
@@ -953,8 +1374,8 @@
       </div>
       <div id="modalBody"></div>
       <div class="modal-footer">
-        <button type="button" onclick="copyBookSummary()">複製書目資訊</button>
-        <button type="button" id="modalEditBtn" class="primary">編輯書目</button>
+        <button type="button" onclick="copyBookSummary()">複製書誌</button>
+        <button type="button" id="modalEditBtn" class="primary">編輯</button>
         <button type="button" id="modalDeleteBtn" class="danger-text">刪除</button>
         <button type="button" onclick="closeBookModal()">關閉</button>
       </div>
@@ -964,6 +1385,8 @@
   <script>
     const STORAGE_KEY = "pro_book_collection_manual_v3";
     const CATEGORY_STORAGE_KEY = "pro_book_collection_categories_v1";
+    const VIEW_MODE_KEY = "pro_book_collection_view_mode_v1";
+    const THEME_STORAGE_KEY = "pro_book_collection_theme_v1";
     const LEGACY_KEYS = ["pro_book_collection_manual_v2", "pro_book_collection_manual_v1", "pro_book_collection_v12"];
     const DEFAULT_CATEGORIES = ["攝影集", "登山人文", "文學小說", "設計美學", "工具書", "未分類"];
     const CREATOR_ROLES = ["原文作者", "作者", "譯者", "編者", "繪者", "攝影"];
@@ -971,7 +1394,73 @@
     let selectedFormCategories = [];
     let books = loadInitialBooks();
     let categories = loadInitialCategories();
+    let viewMode = loadInitialViewMode();
+    let themePreference = loadInitialThemePreference();
     let activeModalBookId = null;
+
+    const systemDarkMedia = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
+
+    function loadInitialThemePreference() {
+      try {
+        const v = localStorage.getItem(THEME_STORAGE_KEY);
+        if (v === "light" || v === "dark" || v === "system") return v;
+      } catch {}
+      return "system";
+    }
+
+    function isEffectiveDark() {
+      if (themePreference === "dark") return true;
+      if (themePreference === "light") return false;
+      return Boolean(systemDarkMedia && systemDarkMedia.matches);
+    }
+
+    function applyTheme() {
+      const dark = isEffectiveDark();
+      document.documentElement.setAttribute("data-theme", dark ? "dark" : "light");
+      document.getElementById("themeSystemBtn").classList.toggle("active", themePreference === "system");
+      document.getElementById("themeLightBtn").classList.toggle("active", themePreference === "light");
+      document.getElementById("themeDarkBtn").classList.toggle("active", themePreference === "dark");
+      updateFormThumbPreview();
+      renderBooks();
+      if (activeModalBookId) {
+        const currentId = activeModalBookId;
+        openBookModal(currentId);
+      }
+    }
+
+    function setThemePreference(mode) {
+      if (!["system", "light", "dark"].includes(mode)) return;
+      themePreference = mode;
+      try {
+        localStorage.setItem(THEME_STORAGE_KEY, themePreference);
+      } catch {}
+      applyTheme();
+    }
+
+    if (systemDarkMedia) {
+      systemDarkMedia.addEventListener("change", () => {
+        if (themePreference === "system") applyTheme();
+      });
+    }
+
+    function loadInitialViewMode() {
+      try {
+        const v = localStorage.getItem(VIEW_MODE_KEY);
+        return v === "list" ? "list" : "grid";
+      } catch {
+        return "grid";
+      }
+    }
+
+    function setViewMode(mode) {
+      viewMode = mode === "list" ? "list" : "grid";
+      try {
+        localStorage.setItem(VIEW_MODE_KEY, viewMode);
+      } catch {}
+      document.getElementById("viewGridBtn").classList.toggle("active", viewMode === "grid");
+      document.getElementById("viewListBtn").classList.toggle("active", viewMode === "list");
+      renderBooks();
+    }
 
     function buildGoogleSearchUrl(queryText) {
       return `https://www.google.com/search?q=${encodeURIComponent(String(queryText || "").trim())}`;
@@ -981,7 +1470,7 @@
       const cleanLabel = String(labelText || "").trim();
       const cleanQuery = String(queryText || cleanLabel).trim();
       if (!cleanLabel || !cleanQuery) return "";
-      return `<a class="search-link" href="${escapeAttr(buildGoogleSearchUrl(cleanQuery))}" target="_blank" rel="noopener noreferrer" title="以 Google 搜尋「${escapeAttr(cleanQuery)}」">${escapeHTML(cleanLabel)}</a>`;
+      return `<a class="search-link" href="${escapeAttr(buildGoogleSearchUrl(cleanQuery))}" target="_blank" rel="noopener noreferrer" title="Google 搜尋：${escapeAttr(cleanQuery)}">${escapeHTML(cleanLabel)}</a>`;
     }
 
     function normalizeCreatorRole(role) {
@@ -1051,7 +1540,7 @@
       const pub = String(publisherName || "").trim();
       const yr = String(publishYear || "").trim();
       const pubHtml = pub ? renderGoogleSearchLink(pub, pub) : "";
-      const yrHtml = yr ? escapeHTML(yr) : "";
+      const yrHtml = yr ? `<span class="tabular-nums">${escapeHTML(yr)}</span>` : "";
       if (pubHtml && yrHtml) return `${pubHtml}・${yrHtml}`;
       if (pubHtml) return pubHtml;
       if (yrHtml) return yrHtml;
@@ -1196,12 +1685,130 @@
       return Boolean((isbn || "").replace(/[^0-9X]/gi, ""));
     }
 
+    function hasCustomCover(book) {
+      if (book.customThumb && (book.customThumb.startsWith("data:image/") || isSafeUrl(book.customThumb))) {
+        return true;
+      }
+      if (book.thumbnail && !book.thumbnail.startsWith("data:image/svg+xml") && (book.thumbnail.startsWith("data:image/") || isSafeUrl(book.thumbnail))) {
+        return true;
+      }
+      return false;
+    }
+
+    // #10 書目完成度與缺漏檢查
+    function getBookMissingFields(book) {
+      const imprint = parseLegacyImprint(book);
+      const creators = parseLegacyCreators(book);
+      const missing = [];
+      if (!creators.length) missing.push("缺創作者");
+      if (!imprint.publisherName) missing.push("缺出版社");
+      if (!imprint.publishYear) missing.push("缺年份");
+      if (!(book.location || "").trim()) missing.push("缺架位");
+      if (!hasCustomCover(book)) missing.push("缺書封");
+      return missing;
+    }
+
+    // #4 出版年份區間解析
+    function extractPublishYearNumber(book) {
+      const imprint = parseLegacyImprint(book);
+      const raw = String(imprint.publishYear || "").trim();
+      const m = raw.match(/\b(1[5-9]\d\d|20\d\d)\b/);
+      return m ? Number(m[1]) : null;
+    }
+
+    function matchesYearRange(book, rangeMode) {
+      if (!rangeMode) return true;
+      const yr = extractPublishYearNumber(book);
+      if (rangeMode === "no_year") return yr === null;
+      if (yr === null) return false;
+      if (rangeMode === "2020_up") return yr >= 2020;
+      if (rangeMode === "2010_2019") return yr >= 2010 && yr <= 2019;
+      if (rangeMode === "2000_2009") return yr >= 2000 && yr <= 2009;
+      if (rangeMode === "before_2000") return yr < 2000;
+      return true;
+    }
+
+    // #3 同步出版社與架位篩選下拉選單
+    function syncFacetSelects() {
+      const pubSelect = document.getElementById("filterPublisher");
+      const locSelect = document.getElementById("filterLocation");
+      const currentPub = pubSelect.value;
+      const currentLoc = locSelect.value;
+
+      const pubs = [...new Set(
+        books.map(b => parseLegacyImprint(b).publisherName).map(s => String(s || "").trim()).filter(Boolean)
+      )].sort((a, b) => a.localeCompare(b, "zh-Hant"));
+
+      const locs = [...new Set(
+        books.map(b => String(b.location || "").trim()).filter(Boolean)
+      )].sort((a, b) => a.localeCompare(b, "zh-Hant"));
+
+      pubSelect.innerHTML =
+        `<option value="">全部出版社</option>` +
+        pubs.map(p => `<option value="${escapeAttr(p)}">${escapeHTML(p)}</option>`).join("");
+      pubSelect.value = pubs.includes(currentPub) ? currentPub : "";
+
+      locSelect.innerHTML =
+        `<option value="">全部架位</option>` +
+        locs.map(l => `<option value="${escapeAttr(l)}">${escapeHTML(l)}</option>`).join("");
+      locSelect.value = locs.includes(currentLoc) ? currentLoc : "";
+    }
+
+    function applyQuickFilter(type, value) {
+      if (type === "publisher") {
+        syncFacetSelects();
+        document.getElementById("filterPublisher").value = value;
+      } else if (type === "location") {
+        syncFacetSelects();
+        document.getElementById("filterLocation").value = value;
+      }
+      closeBookModal();
+      renderBooks();
+    }
+
     function toCoreTitle(title) {
       const raw = (title || "").trim();
       if (!raw) return "";
       const head = raw.split(/[：:]/)[0].trim();
       const cleaned = head.replace(/[、，,。！!？?「」『』（）()【】《》〈〉]/g, " ").replace(/\s+/g, " ").trim();
       return cleaned || raw;
+    }
+
+    function hasFormDraftContent() {
+      const title = document.getElementById("title").value.trim();
+      const pub = document.getElementById("publisherName").value.trim();
+      const yr = document.getElementById("publishYear").value.trim();
+      const isbn = document.getElementById("isbn").value.trim();
+      const loc = document.getElementById("location").value.trim();
+      const ed = document.getElementById("edition").value.trim();
+      const cond = document.getElementById("condition").value.trim();
+      const notes = document.getElementById("notes").value.trim();
+      const creators = getFormCreators();
+      return Boolean(title || pub || yr || isbn || loc || ed || cond || notes || creators.length || selectedFormCategories.length);
+    }
+
+    function confirmResetForm() {
+      const isEditing = Boolean(document.getElementById("editId").value);
+      if (hasFormDraftContent() && !confirm(isEditing ? "放棄目前編輯內容並重設表單？" : "清空目前填寫的欄位？")) {
+        return;
+      }
+      resetForm();
+    }
+
+    function toggleMobileForm(forceExpand = false) {
+      const card = document.getElementById("formCard");
+      const label = document.getElementById("mobileFormToggleLabel");
+      if (forceExpand) {
+        card.classList.remove("collapsed");
+      } else {
+        card.classList.toggle("collapsed");
+      }
+      label.textContent = card.classList.contains("collapsed") ? "展開建檔欄" : "收合建檔欄";
+    }
+
+    function scrollToShelf() {
+      const el = document.getElementById("shelfSection");
+      if (el) el.scrollIntoView({ behavior: "smooth", block: "start" });
     }
 
     function getFormCreators() {
@@ -1219,24 +1826,45 @@
       const row = document.createElement("div");
       row.className = "creator-row";
       row.innerHTML = `
-        <select class="creator-role" aria-label="作者身分" onchange="updateCreatorPreview(); updateFormThumbPreview();">
+        <select class="creator-role" aria-label="身分" onchange="updateCreatorPreview(); updateFormThumbPreview();">
           ${CREATOR_ROLES.map(r => `<option value="${r}" ${r === activeRole ? "selected" : ""}>${r}</option>`).join("")}
         </select>
-        <input type="text" class="creator-name" placeholder="輸入單一人名或單位名稱" value="${escapeAttr(name)}" oninput="updateCreatorPreview(); updateFormThumbPreview();" />
-        <button type="button" title="移除此筆" onclick="removeCreatorRow(this)">✕</button>
+        <input type="text" class="creator-name" placeholder="姓名或機構" value="${escapeAttr(name)}" oninput="updateCreatorPreview(); updateFormThumbPreview();" />
+        <div class="row-btn-group">
+          <button type="button" class="mini-icon-btn" title="上移" onclick="moveCreatorRow(this, -1)">↑</button>
+          <button type="button" class="mini-icon-btn" title="下移" onclick="moveCreatorRow(this, 1)">↓</button>
+          <button type="button" class="mini-icon-btn" title="移除" onclick="removeCreatorRow(this)">✕</button>
+        </div>
       `;
       container.appendChild(row);
       updateCreatorPreview();
       updateFormThumbPreview();
     }
 
+    function moveCreatorRow(btn, delta) {
+      const row = btn.closest(".creator-row");
+      const container = document.getElementById("creatorsContainer");
+      const rows = [...container.children];
+      const idx = rows.indexOf(row);
+      const targetIdx = idx + delta;
+      if (targetIdx < 0 || targetIdx >= rows.length) return;
+      if (delta < 0) {
+        container.insertBefore(row, rows[targetIdx]);
+      } else {
+        container.insertBefore(row, rows[targetIdx].nextSibling);
+      }
+      updateCreatorPreview();
+      updateFormThumbPreview();
+    }
+
     function removeCreatorRow(btn) {
       const container = document.getElementById("creatorsContainer");
+      const row = btn.closest(".creator-row");
       if (container.children.length <= 1) {
-        const input = container.querySelector(".creator-name");
+        const input = row.querySelector(".creator-name");
         if (input) input.value = "";
       } else {
-        btn.parentElement.remove();
+        row.remove();
       }
       updateCreatorPreview();
       updateFormThumbPreview();
@@ -1245,7 +1873,7 @@
     function updateCreatorPreview() {
       const linked = renderCreatorsLinkedHtml(getFormCreators());
       document.getElementById("creatorFormatPreview").innerHTML =
-        `<span>統整顯示：</span>${linked || "<strong>—</strong>"}`;
+        `<span>著錄預覽：</span>${linked || "<strong>—</strong>"}`;
     }
 
     function updateImprintPreview() {
@@ -1253,14 +1881,14 @@
       const yr = document.getElementById("publishYear").value.trim();
       const linked = renderImprintLinkedHtml(pub, yr);
       document.getElementById("imprintFormatPreview").innerHTML =
-        `<span>出版社／出版年統整：</span>${linked || "<strong>—</strong>"}`;
+        `<span>出版資訊：</span>${linked || "<strong>—</strong>"}`;
     }
 
     function addCategory() {
       const input = document.getElementById("newCategoryName");
       const name = input.value.trim();
       if (!name) {
-        setToast("請先輸入要新增的分類名稱", true);
+        setToast("請輸入分類名稱", true);
         input.focus();
         return;
       }
@@ -1274,11 +1902,17 @@
       input.value = "";
       renderCategoryControls();
       updateFormThumbPreview();
-      setToast(`已新增並勾選分類：「${name}」`);
+      setToast(`已新增分類：${name}`);
+    }
+
+    function clearSelectedCategories() {
+      selectedFormCategories = [];
+      renderCategoryControls(false);
+      updateFormThumbPreview();
     }
 
     function deleteCategory(name) {
-      if (!confirm(`確定要刪除分類「${name}」嗎？\n（已使用此分類的書籍會移除該分類，若無其他分類則改為「未分類」）`)) return;
+      if (!confirm(`刪除分類「${name}」？相關書目若無其他分類將歸入「未分類」。`)) return;
       categories = categories.filter(c => c !== name);
       if (!categories.includes("未分類")) categories.push("未分類");
       persistCategories();
@@ -1298,7 +1932,7 @@
       renderCategoryControls();
       renderBooks();
       updateFormThumbPreview();
-      setToast(`已刪除分類「${name}」`);
+      setToast(`已刪除分類：${name}`);
     }
 
     function toggleFormCategory(name, checked) {
@@ -1323,42 +1957,60 @@
         filterSelect.value = filterCats.includes(currentFilter) ? currentFilter : "";
       }
 
+      const filterKw = (document.getElementById("categoryFilterKeyword")?.value || "").trim().toLowerCase();
+      const visibleCats = filterKw
+        ? categories.filter(c => c.toLowerCase().includes(filterKw))
+        : categories;
+
       const chipsEl = document.getElementById("categoryChips");
-      chipsEl.innerHTML = categories.map(c => {
-        const isSelected = selectedFormCategories.includes(c);
-        const canDelete = categories.length > 1;
-        return `
-          <span class="cat-chip ${isSelected ? "selected" : ""}">
-            <label class="cat-toggle-label">
-              <input
-                type="checkbox"
-                ${isSelected ? "checked" : ""}
-                onchange="toggleFormCategory('${escapeAttr(c)}', this.checked)"
-              />
-              <span>${escapeHTML(c)}</span>
-            </label>
-            ${canDelete ? `<button type="button" class="cat-chip-del" title="刪除分類" onclick="deleteCategory('${escapeAttr(c)}')">✕</button>` : ""}
-          </span>
-        `;
-      }).join("");
+      if (!visibleCats.length) {
+        chipsEl.innerHTML = `<span class="thumb-hint">無相符標籤</span>`;
+      } else {
+        chipsEl.innerHTML = visibleCats.map(c => {
+          const isSelected = selectedFormCategories.includes(c);
+          const canDelete = categories.length > 1;
+          return `
+            <span class="cat-chip ${isSelected ? "selected" : ""}">
+              <label class="cat-toggle-label">
+                <input
+                  type="checkbox"
+                  ${isSelected ? "checked" : ""}
+                  onchange="toggleFormCategory('${escapeAttr(c)}', this.checked)"
+                />
+                <span>${escapeHTML(c)}</span>
+              </label>
+              ${canDelete ? `<button type="button" class="cat-chip-del" title="刪除" onclick="deleteCategory('${escapeAttr(c)}')">✕</button>` : ""}
+            </span>
+          `;
+        }).join("");
+      }
 
       const summaryText = selectedFormCategories.length
         ? selectedFormCategories.join("、")
-        : "未指定（儲存時將設為「未分類」）";
-      document.getElementById("selectedCategorySummary").textContent = `已選分類：${summaryText}`;
+        : "未指定";
+      document.getElementById("selectedCategorySummary").textContent = `已選：${summaryText}`;
     }
 
     function generateFallbackCoverDataUrl(title, authorLabel, categoryLabel) {
-      const safeTitle = escapeHTML((title || "未命名書籍").slice(0, 24));
+      const safeTitle = escapeHTML((title || "書目").slice(0, 24));
       const safeAuthor = escapeHTML((authorLabel || "").slice(0, 22));
-      const safeCat = escapeHTML((categoryLabel || "書目").slice(0, 18));
-      const palettes = [
+      const safeCat = escapeHTML((categoryLabel || "書誌").slice(0, 18));
+      const lightPalettes = [
         ["#274737", "#e8efe9"],
         ["#363f4e", "#edf0f5"],
         ["#5a3d2e", "#f7efe9"],
         ["#294a5c", "#e7f0f5"],
         ["#483c54", "#f1edf6"]
       ];
+      const darkPalettes = [
+        ["#1e362a", "#cde3d6"],
+        ["#252c38", "#d7dfec"],
+        ["#3a281f", "#ead8cd"],
+        ["#1e3542", "#cee2ed"],
+        ["#31293a", "#ddd5e8"]
+      ];
+      const palettes = isEffectiveDark() ? darkPalettes : lightPalettes;
+
       let hash = 0;
       const seed = `${title || ""}${authorLabel || ""}`;
       for (let i = 0; i < seed.length; i++) {
@@ -1377,7 +2029,7 @@
       const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="300" height="400" viewBox="0 0 300 400">
         <rect width="300" height="400" fill="${bg}"/>
         <rect x="18" y="18" width="264" height="364" rx="8" fill="none" stroke="${fg}" stroke-opacity="0.32" stroke-width="1.5"/>
-        <text x="150" y="64" text-anchor="middle" fill="${fg}" fill-opacity="0.75" font-size="13" font-family="sans-serif">${safeCat}</text>
+        <text x="150" y="64" text-anchor="middle" fill="${fg}" fill-opacity="0.76" font-size="13" font-family="sans-serif">${safeCat}</text>
         <text x="150" y="155" text-anchor="middle" fill="${fg}" font-size="22" font-weight="bold" font-family="sans-serif">${titleTspans}</text>
         <text x="150" y="340" text-anchor="middle" fill="${fg}" fill-opacity="0.82" font-size="14" font-family="sans-serif">${safeAuthor}</text>
       </svg>`;
@@ -1385,7 +2037,10 @@
     }
 
     function getBookThumbnail(book) {
-      if (book.thumbnail && (book.thumbnail.startsWith("data:image/") || isSafeUrl(book.thumbnail))) {
+      if (book.customThumb && (book.customThumb.startsWith("data:image/") || isSafeUrl(book.customThumb))) {
+        return book.customThumb;
+      }
+      if (book.thumbnail && !book.thumbnail.startsWith("data:image/svg+xml") && (book.thumbnail.startsWith("data:image/") || isSafeUrl(book.thumbnail))) {
         return book.thumbnail;
       }
       const catLabel = normalizeBookCategories(book).join(" / ");
@@ -1400,11 +2055,23 @@
       const authorLabel = formatCreatorsDisplay(getFormCreators());
       const catLabel = selectedFormCategories.length ? selectedFormCategories.join(" / ") : "未分類";
       const previewEl = document.getElementById("formThumbPreview");
+      const toggleBtn = document.getElementById("toggleThumbModeBtn");
+      const hintEl = document.getElementById("thumbStatusHint");
 
+      const autoThumb = generateFallbackCoverDataUrl(title || "書封", authorLabel, catLabel);
       if (isCustom && customThumb) {
         previewEl.src = customThumb;
+        toggleBtn.textContent = "改用自動書封";
+        hintEl.textContent = "自訂書封";
       } else {
-        previewEl.src = generateFallbackCoverDataUrl(title || "書封預覽", authorLabel, catLabel);
+        previewEl.src = autoThumb;
+        if (customThumb) {
+          toggleBtn.textContent = "切回自訂書封";
+          hintEl.textContent = "自動書封預覽（已暫存自訂圖）";
+        } else {
+          toggleBtn.textContent = "重整書封";
+          hintEl.textContent = "自動書封";
+        }
       }
     }
 
@@ -1433,7 +2100,7 @@
         };
         img.onerror = () => {
           URL.revokeObjectURL(url);
-          reject(new Error("圖片讀取失敗，請換一張圖片"));
+          reject(new Error("圖片載入失敗"));
         };
         img.src = url;
       });
@@ -1447,7 +2114,7 @@
         document.getElementById("thumbnailDataUrl").value = dataUrl;
         document.getElementById("hasCustomThumb").value = "1";
         updateFormThumbPreview();
-        setToast("已套用自訂書封縮圖");
+        setToast("已套用書封縮圖");
       } catch (err) {
         setToast(err.message, true);
       } finally {
@@ -1455,11 +2122,18 @@
       }
     }
 
-    function clearCustomThumb() {
-      document.getElementById("thumbnailDataUrl").value = "";
-      document.getElementById("hasCustomThumb").value = "0";
-      updateFormThumbPreview();
-      setToast("已改用自動書封縮圖");
+    function toggleCustomThumbPreview() {
+      const hasCustom = document.getElementById("hasCustomThumb").value === "1";
+      const customThumb = document.getElementById("thumbnailDataUrl").value.trim();
+      if (hasCustom) {
+        document.getElementById("hasCustomThumb").value = "0";
+        updateFormThumbPreview();
+      } else if (customThumb) {
+        document.getElementById("hasCustomThumb").value = "1";
+        updateFormThumbPreview();
+      } else {
+        updateFormThumbPreview();
+      }
     }
 
     function addLinkRow(type = "購買連結", url = "") {
@@ -1474,7 +2148,7 @@
           <option ${type === "延伸資料" ? "selected" : ""}>延伸資料</option>
         </select>
         <input type="url" class="link-url" placeholder="https://..." value="${escapeAttr(url)}" />
-        <button type="button" onclick="this.parentElement.remove()" title="移除連結">✕</button>
+        <button type="button" onclick="this.parentElement.remove()" title="移除">✕</button>
       `;
       document.getElementById("linksContainer").appendChild(row);
     }
@@ -1482,7 +2156,7 @@
     function fillSearchTemplatesByTitle() {
       const title = document.getElementById("title").value.trim();
       if (!title) {
-        setToast("請先輸入「完整書名」再產生檢索連結", true);
+        setToast("請先填寫書名", true);
         return;
       }
       const core = encodeURIComponent(toCoreTitle(title));
@@ -1496,7 +2170,7 @@
       const container = document.getElementById("linksContainer");
       container.innerHTML = "";
       templates.forEach(item => addLinkRow(item.type, item.url));
-      setToast("已填入檢索連結，可自行修改或保留");
+      setToast("已帶入檢索連結");
     }
 
     function setFormCreators(creatorsList) {
@@ -1507,6 +2181,20 @@
       updateCreatorPreview();
     }
 
+    function setFormModeBadge(isEditing) {
+      const badge = document.getElementById("formModeBadge");
+      const submitBtn = document.getElementById("submitBookBtn");
+      if (isEditing) {
+        badge.textContent = "編輯";
+        badge.classList.add("editing");
+        submitBtn.textContent = "更新書目";
+      } else {
+        badge.textContent = "建檔";
+        badge.classList.remove("editing");
+        submitBtn.textContent = "儲存書目";
+      }
+    }
+
     function resetForm(keepToast = false) {
       document.getElementById("bookForm").reset();
       document.getElementById("editId").value = "";
@@ -1514,8 +2202,12 @@
       document.getElementById("hasCustomThumb").value = "0";
       document.getElementById("publisherName").value = "";
       document.getElementById("publishYear").value = "";
+      if (document.getElementById("categoryFilterKeyword")) {
+        document.getElementById("categoryFilterKeyword").value = "";
+      }
       selectedFormCategories = [];
-      document.getElementById("formTitle").textContent = "新增書目（手動建檔）";
+      document.getElementById("formTitle").textContent = "新增書目";
+      setFormModeBadge(false);
       setFormCreators([{ role: "作者", name: "" }]);
       updateImprintPreview();
       document.getElementById("linksContainer").innerHTML = "";
@@ -1529,7 +2221,7 @@
       if (e) e.preventDefault();
       const titleVal = document.getElementById("title").value.trim();
       if (!titleVal) {
-        setToast("請先填寫「完整書名」", true);
+        setToast("書名為必填欄位", true);
         document.getElementById("title").focus();
         return;
       }
@@ -1557,9 +2249,8 @@
         }))
         .filter(item => item.url && isSafeUrl(item.url));
 
-      const finalThumbnail = isCustomThumb && formThumb
-        ? formThumb
-        : generateFallbackCoverDataUrl(titleVal, authorLabel, categoryLabel);
+      const savedCustomThumb = isCustomThumb && formThumb ? formThumb : "";
+      const finalThumbnail = savedCustomThumb || generateFallbackCoverDataUrl(titleVal, authorLabel, categoryLabel);
 
       const prevBooks = [...books];
       const book = {
@@ -1572,7 +2263,7 @@
         publisher: imprintLabel,
         isbn: document.getElementById("isbn").value.trim(),
         thumbnail: finalThumbnail,
-        customThumb: isCustomThumb && formThumb ? formThumb : "",
+        customThumb: savedCustomThumb,
         edition: document.getElementById("edition").value.trim(),
         condition: document.getElementById("condition").value.trim(),
         categories: finalCats,
@@ -1594,12 +2285,12 @@
         persist();
       } catch {
         books = prevBooks;
-        setToast("瀏覽器儲存空間已滿，請先匯出 JSON 備份", true);
+        setToast("本機儲存空間已滿，請先匯出 JSON", true);
         return;
       }
 
       resetForm(true);
-      setToast(editId ? `已更新書目：《${titleVal}》` : `已建檔：《${titleVal}》`);
+      setToast(editId ? `已更新：${titleVal}` : `已收錄：${titleVal}`);
       renderBooks();
     }
 
@@ -1607,6 +2298,7 @@
       const b = books.find(item => item.id === id);
       if (!b) return;
       closeBookModal();
+      toggleMobileForm(true);
 
       const customImg = b.customThumb || (b.thumbnail && b.thumbnail.startsWith("data:image/jpeg") ? b.thumbnail : "");
       const cats = normalizeBookCategories(b);
@@ -1619,6 +2311,7 @@
       selectedFormCategories = [...cats];
       document.getElementById("editId").value = b.id;
       document.getElementById("formTitle").textContent = "編輯書目";
+      setFormModeBadge(true);
       document.getElementById("title").value = b.title;
       setFormCreators(parseLegacyCreators(b));
       document.getElementById("publisherName").value = imprint.publisherName;
@@ -1643,18 +2336,19 @@
 
       renderCategoryControls();
       updateFormThumbPreview();
-      setToast(`正在編輯：《${b.title}》`);
+      setToast(`編輯中：${b.title}`);
+      document.getElementById("formCard").scrollTo({ top: 0, behavior: "smooth" });
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
     function deleteBook(id) {
       const target = books.find(b => b.id === id);
       if (!target) return;
-      if (!confirm(`確定要刪除《${target.title}》嗎？`)) return;
+      if (!confirm(`確定刪除《${target.title}》？`)) return;
       books = books.filter(b => b.id !== id);
       persist();
       closeBookModal();
-      setToast(`已刪除：《${target.title}》`);
+      setToast(`已刪除：${target.title}`);
       renderBooks();
     }
 
@@ -1669,7 +2363,20 @@
       const creatorsList = parseLegacyCreators(b);
       const authorLinkedHtml = renderCreatorsLinkedHtml(creatorsList);
       const imprint = parseLegacyImprint(b);
-      const imprintLinkedHtml = renderImprintLinkedHtml(imprint.publisherName, imprint.publishYear);
+      const pubLinkHtml = imprint.publisherName ? renderGoogleSearchLink(imprint.publisherName, imprint.publisherName) : "";
+      const pubFilterBtn = imprint.publisherName
+        ? `<button type="button" class="quick-filter-btn" onclick="applyQuickFilter('publisher', '${escapeAttr(imprint.publisherName)}')">篩選同社</button>`
+        : "";
+      const yrHtml = imprint.publishYear ? `<span class="tabular-nums">${escapeHTML(imprint.publishYear)}</span>` : "";
+      const imprintRowHtml = (pubLinkHtml || yrHtml)
+        ? `${pubLinkHtml}${pubLinkHtml && yrHtml ? "・" : ""}${yrHtml}${pubFilterBtn ? ` ${pubFilterBtn}` : ""}`
+        : "";
+
+      const locHtml = b.location
+        ? `${escapeHTML(b.location)} <button type="button" class="quick-filter-btn" onclick="applyQuickFilter('location', '${escapeAttr(b.location)}')">篩選同架</button>`
+        : "";
+
+      const missingFields = getBookMissingFields(b);
 
       document.getElementById("modalTitle").textContent = b.title;
       document.getElementById("modalBody").innerHTML = `
@@ -1677,18 +2384,19 @@
           <img class="modal-cover" src="${escapeAttr(thumbSrc)}" alt="${escapeAttr(b.title)}" />
           <div>
             <div class="meta-list">
-              ${authorLinkedHtml ? `<span><strong>作者：</strong>${authorLinkedHtml}</span>` : ""}
-              ${imprintLinkedHtml ? `<span><strong>出版社／出版年：</strong>${imprintLinkedHtml}</span>` : ""}
+              ${authorLinkedHtml ? `<span><strong>創作者：</strong>${authorLinkedHtml}</span>` : ""}
+              ${imprintRowHtml ? `<span><strong>出版：</strong>${imprintRowHtml}</span>` : ""}
               <span><strong>分類：</strong>${escapeHTML(cats.join("、"))}</span>
-              ${b.location ? `<span><strong>存放位置：</strong>${escapeHTML(b.location)}</span>` : ""}
-              <span><strong>ISBN：</strong>${hasIsbn ? escapeHTML(b.isbn) : "未填寫"}</span>
+              ${locHtml ? `<span><strong>架位：</strong>${locHtml}</span>` : ""}
+              <span><strong>ISBN：</strong>${hasIsbn ? `<span class="tabular-nums">${escapeHTML(b.isbn)}</span>` : "—"}</span>
             </div>
             <div class="badges">
               <span class="badge status">${escapeHTML(b.status)}</span>
               ${cats.map(c => `<span class="badge cat-badge">${escapeHTML(c)}</span>`).join("")}
               ${!hasIsbn ? `<span class="badge missing">無 ISBN</span>` : ""}
-              ${b.edition ? `<span class="badge">版次：${escapeHTML(b.edition)}</span>` : ""}
-              ${b.condition ? `<span class="badge">書況：${escapeHTML(b.condition)}</span>` : ""}
+              ${missingFields.map(m => `<span class="badge incomplete">${escapeHTML(m)}</span>`).join("")}
+              ${b.edition ? `<span class="badge">${escapeHTML(b.edition)}</span>` : ""}
+              ${b.condition ? `<span class="badge">${escapeHTML(b.condition)}</span>` : ""}
             </div>
             ${(b.links && b.links.length) ? `
               <div class="ext-links">
@@ -1729,21 +2437,21 @@
       const imprintLabel = b.publisher || formatImprintDisplay(imprint.publisherName, imprint.publishYear);
       const lines = [
         `書名：${b.title}`,
-        authorLabel ? `作者：${authorLabel}` : "",
-        imprintLabel ? `出版社／出版年：${imprintLabel}` : "",
+        authorLabel ? `創作者：${authorLabel}` : "",
+        imprintLabel ? `出版：${imprintLabel}` : "",
         `分類：${cats.join("、")}`,
         b.isbn ? `ISBN：${b.isbn}` : "",
         b.edition ? `版次：${b.edition}` : "",
         b.condition ? `書況：${b.condition}` : "",
         `狀態：${b.status}${b.location ? `（${b.location}）` : ""}`,
-        b.notes ? `備註：${b.notes}` : ""
+        b.notes ? `筆記：${b.notes}` : ""
       ].filter(Boolean).join("\n");
 
       try {
         await navigator.clipboard.writeText(lines);
-        setToast("已複製書目資訊到剪貼簿");
+        setToast("已複製書誌");
       } catch {
-        setToast("複製失敗，請手動選取文字", true);
+        setToast("複製失敗", true);
       }
     }
 
@@ -1758,17 +2466,24 @@
       }
     });
 
+    function filterByStatusPill(targetStatus) {
+      const select = document.getElementById("filterStatus");
+      select.value = select.value === targetStatus ? "" : targetStatus;
+      renderBooks();
+    }
+
     function renderStats() {
+      const activeStatus = document.getElementById("filterStatus")?.value || "";
       const total = books.length;
       const owned = books.filter(b => b.status === "已入手").length;
       const wishlist = books.filter(b => b.status === "待購清單").length;
       const other = total - owned - wishlist;
 
       document.getElementById("statsBar").innerHTML = `
-        <span class="stat-pill">總藏書 <strong>${total}</strong></span>
-        <span class="stat-pill">已入手 <strong>${owned}</strong></span>
-        <span class="stat-pill">待購 <strong>${wishlist}</strong></span>
-        ${other > 0 ? `<span class="stat-pill">借出／出讓 <strong>${other}</strong></span>` : ""}
+        <button type="button" class="stat-pill ${activeStatus === "" ? "active" : ""}" onclick="filterByStatusPill('')">館藏 <strong>${total}</strong></button>
+        <button type="button" class="stat-pill ${activeStatus === "已入手" ? "active" : ""}" onclick="filterByStatusPill('已入手')">已入手 <strong>${owned}</strong></button>
+        <button type="button" class="stat-pill ${activeStatus === "待購清單" ? "active" : ""}" onclick="filterByStatusPill('待購清單')">待購 <strong>${wishlist}</strong></button>
+        ${other > 0 ? `<span class="stat-pill" style="cursor:default">流轉 <strong>${other}</strong></span>` : ""}
       `;
     }
 
@@ -1781,7 +2496,12 @@
       document.getElementById("searchInput").value = "";
       document.getElementById("filterStatus").value = "";
       document.getElementById("filterCategory").value = "";
+      document.getElementById("filterPublisher").value = "";
+      document.getElementById("filterLocation").value = "";
+      document.getElementById("filterYearRange").value = "";
+      document.getElementById("filterCompleteness").value = "";
       document.getElementById("filterIsbn").value = "";
+      document.getElementById("filterNotes").value = "";
       document.getElementById("sortOrder").value = "updated_desc";
       renderBooks();
     }
@@ -1789,25 +2509,41 @@
     function renderBooks() {
       renderStats();
       renderCategoryControls(true);
+      syncFacetSelects();
 
       const q = document.getElementById("searchInput").value.trim().toLowerCase();
       const st = document.getElementById("filterStatus").value;
       const cat = document.getElementById("filterCategory").value;
+      const pub = document.getElementById("filterPublisher").value;
+      const loc = document.getElementById("filterLocation").value;
+      const yearRange = document.getElementById("filterYearRange").value;
+      const compMode = document.getElementById("filterCompleteness").value;
       const isbnMode = document.getElementById("filterIsbn").value;
+      const notesMode = document.getElementById("filterNotes").value;
       const sortMode = document.getElementById("sortOrder").value;
 
       const filtered = books.filter(b => {
         if (st && b.status !== st) return false;
         const cats = normalizeBookCategories(b);
         if (cat && !cats.includes(cat)) return false;
+        const imprint = parseLegacyImprint(b);
+        if (pub && String(imprint.publisherName || "").trim() !== pub) return false;
+        if (loc && String(b.location || "").trim() !== loc) return false;
+        if (!matchesYearRange(b, yearRange)) return false;
+        const missingFields = getBookMissingFields(b);
+        if (compMode === "incomplete" && !missingFields.length) return false;
+        if (compMode === "complete" && missingFields.length > 0) return false;
         const hasIsbn = hasValidIsbn(b.isbn);
         if (isbnMode === "has_isbn" && !hasIsbn) return false;
         if (isbnMode === "no_isbn" && hasIsbn) return false;
+        const hasNotes = Boolean((b.notes || "").trim());
+        if (notesMode === "has_notes" && !hasNotes) return false;
+        if (notesMode === "no_notes" && hasNotes) return false;
         if (!q) return true;
         const creatorNames = (b.creators || []).map(c => `${c.name} ${c.role}`);
         const hay = [
           b.title, b.author, ...creatorNames,
-          b.publisher, b.publisherName, b.publishYear,
+          b.publisher, imprint.publisherName, imprint.publishYear,
           b.isbn, b.edition, b.condition,
           ...cats, b.location, b.notes
         ].join(" ").toLowerCase();
@@ -1824,21 +2560,55 @@
         return (b.updatedAt || "").localeCompare(a.updatedAt || "");
       });
 
-      document.getElementById("resultCount").textContent = `${filtered.length} / ${books.length} 本`;
+      document.getElementById("resultCount").textContent = `${filtered.length} / ${books.length}`;
 
       const shelfEl = document.getElementById("bookShelf");
+      shelfEl.className = viewMode === "list" ? "list-shelf" : "thumb-shelf";
+
       if (!filtered.length) {
         shelfEl.innerHTML = `
           <div class="card empty-state">
-            <strong>目前沒有符合條件的書目</strong>
-            <span>可在左側表單輸入完整書名並儲存，或調整上方搜尋與篩選條件。</span>
+            <strong>尚無符合條件的書目</strong>
+            <span>調整篩選條件或於左側新增書目。</span>
           </div>
         `;
         return;
       }
 
+      if (viewMode === "list") {
+        shelfEl.innerHTML = filtered.map(b => {
+          const thumbSrc = getBookThumbnail(b);
+          const cats = normalizeBookCategories(b);
+          const authorLabel = b.author || formatCreatorsDisplay(b.creators);
+          const imprint = parseLegacyImprint(b);
+          const imprintLabel = b.publisher || formatImprintDisplay(imprint.publisherName, imprint.publishYear);
+          const missingFields = getBookMissingFields(b);
+          return `
+            <div class="list-row-card" onclick="openBookModal('${b.id}')">
+              <img class="list-thumb" src="${escapeAttr(thumbSrc)}" alt="${escapeAttr(b.title)}" loading="lazy" />
+              <div>
+                <div class="list-main-title">${escapeHTML(b.title)}</div>
+                <div class="list-sub-meta tabular-nums">
+                  ${authorLabel ? `<span>${escapeHTML(authorLabel)}</span>` : ""}
+                  ${imprintLabel ? `<span>${escapeHTML(imprintLabel)}</span>` : ""}
+                  ${b.location ? `<span>${escapeHTML(b.location)}</span>` : ""}
+                </div>
+              </div>
+              <div class="list-right-badges">
+                <span class="badge status">${escapeHTML(b.status)}</span>
+                ${cats.slice(0, 2).map(c => `<span class="badge cat-badge">${escapeHTML(c)}</span>`).join("")}
+                ${missingFields.length ? `<span class="badge incomplete">${escapeHTML(missingFields[0])}${missingFields.length > 1 ? ` +${missingFields.length - 1}` : ""}</span>` : ""}
+              </div>
+            </div>
+          `;
+        }).join("");
+        return;
+      }
+
       shelfEl.innerHTML = filtered.map(b => {
         const thumbSrc = getBookThumbnail(b);
+        const authorLabel = b.author || formatCreatorsDisplay(b.creators);
+        const subParts = [b.status, authorLabel].filter(Boolean).join("・");
         return `
           <button
             type="button"
@@ -1848,6 +2618,10 @@
             onclick="openBookModal('${b.id}')"
           >
             <img src="${escapeAttr(thumbSrc)}" alt="${escapeAttr(b.title)}" loading="lazy" />
+            <span class="tile-hover-bar">
+              <span class="tile-hover-title">${escapeHTML(b.title)}</span>
+              ${subParts ? `<span class="tile-hover-sub">${escapeHTML(subParts)}</span>` : ""}
+            </span>
           </button>
         `;
       }).join("");
@@ -1864,10 +2638,10 @@
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
-      a.download = `books-collection-${new Date().toISOString().slice(0, 10)}.json`;
+      a.download = `foliodesk-books-${new Date().toISOString().slice(0, 10)}.json`;
       a.click();
       URL.revokeObjectURL(url);
-      setToast("已匯出 JSON 備份檔（含書目與分類清單）");
+      setToast("已匯出 JSON");
     }
 
     function importJSON(e) {
@@ -1907,9 +2681,9 @@
 
           persist();
           renderBooks();
-          setToast(`已匯入 ${books.length} 筆書目`);
+          setToast(`已匯入 ${books.length} 筆`);
         } catch {
-          setToast("JSON 檔案格式不正確，匯入失敗", true);
+          setToast("JSON 格式不符", true);
         } finally {
           e.target.value = "";
         }
@@ -1918,13 +2692,14 @@
     }
 
     document.getElementById("title").addEventListener("input", updateFormThumbPreview);
+    document.getElementById("viewGridBtn").classList.toggle("active", viewMode === "grid");
+    document.getElementById("viewListBtn").classList.toggle("active", viewMode === "list");
 
     setFormCreators([{ role: "作者", name: "" }]);
     updateImprintPreview();
     addLinkRow();
     renderCategoryControls();
-    updateFormThumbPreview();
-    renderBooks();
+    applyTheme();
   </script>
 </body>
 </html>
