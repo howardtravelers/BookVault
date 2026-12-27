@@ -65,15 +65,6 @@
 
     * { box-sizing: border-box; }
 
-    /* 保留滑動能力並隱藏捲軸 */
-    .no-scrollbar {
-      scrollbar-width: none;
-      -ms-overflow-style: none;
-    }
-    .no-scrollbar::-webkit-scrollbar {
-      display: none;
-    }
-
     body {
       margin: 0;
       font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans TC", sans-serif;
@@ -1587,6 +1578,49 @@
       return { publisherName: pub, publishYear: yr };
     }
 
+    function normalizeSingleBookRecord(b) {
+      const cats = normalizeBookCategories(b);
+      const creators = parseLegacyCreators(b);
+      const imprint = parseLegacyImprint(b);
+      const { tags, ...rest } = b || {};
+      const title = String(rest.title || "").trim();
+      const customThumb = rest.customThumb && (rest.customThumb.startsWith("data:image/") || isSafeUrl(rest.customThumb))
+        ? rest.customThumb
+        : "";
+      const authorLabel = formatCreatorsDisplay(creators);
+      const imprintLabel = formatImprintDisplay(imprint.publisherName, imprint.publishYear);
+      const categoryLabel = cats.join(" / ");
+      const finalThumb = customThumb || generateFallbackCoverDataUrl(title, authorLabel, categoryLabel);
+
+      return {
+        ...rest,
+        id: String(rest.id || "").trim() || createBookId(),
+        title,
+        creators,
+        author: authorLabel,
+        publisherName: imprint.publisherName,
+        publishYear: imprint.publishYear,
+        publisher: imprintLabel,
+        isbn: String(rest.isbn || "").trim(),
+        thumbnail: finalThumb,
+        customThumb,
+        edition: String(rest.edition || "").trim(),
+        condition: String(rest.condition || "").trim(),
+        categories: cats,
+        category: categoryLabel,
+        status: String(rest.status || "已入手").trim() || "已入手",
+        location: String(rest.location || "").trim(),
+        links: Array.isArray(rest.links)
+          ? rest.links.filter(l => l && l.url && isSafeUrl(l.url)).map(l => ({
+              type: String(l.type || "購買連結").trim(),
+              url: String(l.url).trim()
+            }))
+          : [],
+        notes: String(rest.notes || ""),
+        updatedAt: rest.updatedAt || new Date().toISOString()
+      };
+    }
+
     function loadInitialBooks() {
       for (const key of [STORAGE_KEY, ...LEGACY_KEYS]) {
         try {
@@ -1594,22 +1628,7 @@
           if (!raw) continue;
           const parsed = JSON.parse(raw);
           if (Array.isArray(parsed)) {
-            const normalized = parsed.map(b => {
-              const cats = normalizeBookCategories(b);
-              const creators = parseLegacyCreators(b);
-              const imprint = parseLegacyImprint(b);
-              const { tags, ...rest } = b;
-              return {
-                ...rest,
-                creators,
-                author: formatCreatorsDisplay(creators),
-                publisherName: imprint.publisherName,
-                publishYear: imprint.publishYear,
-                publisher: formatImprintDisplay(imprint.publisherName, imprint.publishYear),
-                categories: cats,
-                category: cats.join(" / ")
-              };
-            });
+            const normalized = parsed.map(normalizeSingleBookRecord).filter(b => b.title);
             if (key !== STORAGE_KEY) {
               localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
             }
@@ -1685,6 +1704,44 @@
       return Boolean((isbn || "").replace(/[^0-9X]/gi, ""));
     }
 
+    function cleanIsbnDigits(isbn) {
+      return String(isbn || "").replace(/[^0-9X]/gi, "").toUpperCase();
+    }
+
+    function normalizeTitleKey(title) {
+      return String(title || "").trim().toLowerCase().replace(/\s+/g, "");
+    }
+
+    function findMatchingBookIndex(existingList, incomingBook) {
+      if (incomingBook.id) {
+        const byId = existingList.findIndex(b => b.id === incomingBook.id);
+        if (byId !== -1) return byId;
+      }
+
+      const incTitleKey = normalizeTitleKey(incomingBook.title);
+      const incIsbn = cleanIsbnDigits(incomingBook.isbn);
+      const incAuthorKey = normalizeTitleKey(incomingBook.author);
+      const incPubKey = normalizeTitleKey(incomingBook.publisherName);
+
+      if (incTitleKey && incIsbn) {
+        const byTitleAndIsbn = existingList.findIndex(b =>
+          normalizeTitleKey(b.title) === incTitleKey && cleanIsbnDigits(b.isbn) === incIsbn
+        );
+        if (byTitleAndIsbn !== -1) return byTitleAndIsbn;
+      }
+
+      if (incTitleKey) {
+        const byTitleAuthorPub = existingList.findIndex(b =>
+          normalizeTitleKey(b.title) === incTitleKey &&
+          normalizeTitleKey(b.author) === incAuthorKey &&
+          normalizeTitleKey(b.publisherName) === incPubKey
+        );
+        if (byTitleAuthorPub !== -1) return byTitleAuthorPub;
+      }
+
+      return -1;
+    }
+
     function hasCustomCover(book) {
       if (book.customThumb && (book.customThumb.startsWith("data:image/") || isSafeUrl(book.customThumb))) {
         return true;
@@ -1695,7 +1752,6 @@
       return false;
     }
 
-    // #10 書目完成度與缺漏檢查
     function getBookMissingFields(book) {
       const imprint = parseLegacyImprint(book);
       const creators = parseLegacyCreators(book);
@@ -1708,7 +1764,6 @@
       return missing;
     }
 
-    // #4 出版年份區間解析
     function extractPublishYearNumber(book) {
       const imprint = parseLegacyImprint(book);
       const raw = String(imprint.publishYear || "").trim();
@@ -1728,7 +1783,6 @@
       return true;
     }
 
-    // #3 同步出版社與架位篩選下拉選單
     function syncFacetSelects() {
       const pubSelect = document.getElementById("filterPublisher");
       const locSelect = document.getElementById("filterLocation");
@@ -2591,7 +2645,7 @@
                 <div class="list-sub-meta tabular-nums">
                   ${authorLabel ? `<span>${escapeHTML(authorLabel)}</span>` : ""}
                   ${imprintLabel ? `<span>${escapeHTML(imprintLabel)}</span>` : ""}
-                  ${b.location ? `<span>${escapeHTML(b.location)}</span>` : ""}
+                  ${b.location ? `<span>架位：${escapeHTML(b.location)}</span>` : ""}
                 </div>
               </div>
               <div class="list-right-badges">
@@ -2654,34 +2708,48 @@
           const rawBooks = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.books) ? parsed.books : null);
           if (!rawBooks) throw new Error("格式錯誤");
 
-          books = rawBooks.map(b => {
-            const cats = normalizeBookCategories(b);
-            const creators = parseLegacyCreators(b);
-            const imprint = parseLegacyImprint(b);
-            const { tags, ...rest } = b;
-            return {
-              ...rest,
-              creators,
-              author: formatCreatorsDisplay(creators),
-              publisherName: imprint.publisherName,
-              publishYear: imprint.publishYear,
-              publisher: formatImprintDisplay(imprint.publisherName, imprint.publishYear),
-              categories: cats,
-              category: cats.join(" / ")
-            };
+          const prevBooks = [...books];
+          let addedCount = 0;
+          let overwrittenCount = 0;
+
+          rawBooks.forEach(rawItem => {
+            const incoming = normalizeSingleBookRecord(rawItem);
+            if (!incoming.title) return;
+
+            const matchIdx = findMatchingBookIndex(books, incoming);
+            if (matchIdx !== -1) {
+              const targetId = books[matchIdx].id;
+              books[matchIdx] = {
+                ...incoming,
+                id: targetId,
+                updatedAt: incoming.updatedAt || new Date().toISOString()
+              };
+              overwrittenCount++;
+            } else {
+              books.unshift(incoming);
+              addedCount++;
+            }
           });
 
+          const importedCats = books.flatMap(b => normalizeBookCategories(b));
           if (parsed && !Array.isArray(parsed) && Array.isArray(parsed.categories)) {
-            const bookCats = books.flatMap(b => normalizeBookCategories(b));
-            categories = [...new Set([...parsed.categories.map(c => String(c || "").trim()).filter(Boolean), ...bookCats, "未分類"])];
-            persistCategories();
+            const fileCats = parsed.categories.map(c => String(c || "").trim()).filter(Boolean);
+            categories = [...new Set([...categories, ...fileCats, ...importedCats, "未分類"])];
           } else {
-            categories = loadInitialCategories();
+            categories = [...new Set([...categories, ...importedCats, "未分類"])];
+          }
+          persistCategories();
+
+          try {
+            persist();
+          } catch {
+            books = prevBooks;
+            setToast("本機儲存空間已滿，合併失敗", true);
+            return;
           }
 
-          persist();
           renderBooks();
-          setToast(`已匯入 ${books.length} 筆`);
+          setToast(`比對完成：新增 ${addedCount} 筆、覆蓋 ${overwrittenCount} 筆`);
         } catch {
           setToast("JSON 格式不符", true);
         } finally {
