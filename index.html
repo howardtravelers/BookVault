@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>BookLedger — 藏書與書誌典藏</title>
+  <title>FolioDesk — 藏書與書誌典藏</title>
   <link
     rel="icon"
     type="image/svg+xml"
@@ -1378,18 +1378,136 @@
     const CATEGORY_STORAGE_KEY = "pro_book_collection_categories_v1";
     const VIEW_MODE_KEY = "pro_book_collection_view_mode_v1";
     const THEME_STORAGE_KEY = "pro_book_collection_theme_v1";
+    const IDB_NAME = "FolioDeskDB";
+    const IDB_VERSION = 1;
+    const IDB_BOOKS_STORE = "books";
+    const IDB_META_STORE = "meta";
+
     const LEGACY_KEYS = ["pro_book_collection_manual_v2", "pro_book_collection_manual_v1", "pro_book_collection_v12"];
     const DEFAULT_CATEGORIES = ["攝影集", "登山人文", "文學小說", "設計美學", "工具書", "未分類"];
     const CREATOR_ROLES = ["原文作者", "作者", "譯者", "編者", "繪者", "攝影"];
 
     let selectedFormCategories = [];
-    let books = loadInitialBooks();
-    let categories = loadInitialCategories();
+    let books = [];
+    let categories = [...DEFAULT_CATEGORIES];
     let viewMode = loadInitialViewMode();
     let themePreference = loadInitialThemePreference();
     let activeModalBookId = null;
+    let idbInstance = null;
 
     const systemDarkMedia = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
+
+    function openDatabase() {
+      return new Promise((resolve, reject) => {
+        if (!("indexedDB" in window)) {
+          reject(new Error("IndexedDB not supported"));
+          return;
+        }
+        const req = indexedDB.open(IDB_NAME, IDB_VERSION);
+        req.onupgradeneeded = (event) => {
+          const db = event.target.result;
+          if (!db.objectStoreNames.contains(IDB_BOOKS_STORE)) {
+            db.createObjectStore(IDB_BOOKS_STORE, { keyPath: "id" });
+          }
+          if (!db.objectStoreNames.contains(IDB_META_STORE)) {
+            db.createObjectStore(IDB_META_STORE, { keyPath: "key" });
+          }
+        };
+        req.onsuccess = () => resolve(req.result);
+        req.onerror = () => reject(req.error || new Error("IndexedDB open failed"));
+      });
+    }
+
+    function readAllBooksFromIDB(db) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_BOOKS_STORE, "readonly");
+        const store = tx.objectStore(IDB_BOOKS_STORE);
+        const req = store.getAll();
+        req.onsuccess = () => resolve(Array.isArray(req.result) ? req.result : []);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function readCategoriesFromIDB(db) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_META_STORE, "readonly");
+        const store = tx.objectStore(IDB_META_STORE);
+        const req = store.get("categories");
+        req.onsuccess = () => resolve(req.result && Array.isArray(req.result.value) ? req.result.value : null);
+        req.onerror = () => reject(req.error);
+      });
+    }
+
+    function writeBooksToIDB(db, bookList) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_BOOKS_STORE, "readwrite");
+        const store = tx.objectStore(IDB_BOOKS_STORE);
+        const clearReq = store.clear();
+        clearReq.onerror = () => reject(clearReq.error || new Error("IDB clear failed"));
+        clearReq.onsuccess = () => {
+          for (const item of bookList) {
+            store.put(item);
+          }
+        };
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error("IDB write quota or error"));
+        tx.onabort = () => reject(tx.error || new Error("IDB transaction aborted"));
+      });
+    }
+
+    function writeCategoriesToIDB(db, catList) {
+      return new Promise((resolve, reject) => {
+        const tx = db.transaction(IDB_META_STORE, "readwrite");
+        const store = tx.objectStore(IDB_META_STORE);
+        store.put({ key: "categories", value: catList });
+        tx.oncomplete = () => resolve();
+        tx.onerror = () => reject(tx.error || new Error("IDB meta write failed"));
+      });
+    }
+
+    function readLegacyLocalBooks() {
+      for (const key of [STORAGE_KEY, ...LEGACY_KEYS]) {
+        try {
+          const raw = localStorage.getItem(key);
+          if (!raw) continue;
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) {
+            return parsed.map(normalizeSingleBookRecord).filter(b => b.title);
+          }
+        } catch {}
+      }
+      return [];
+    }
+
+    function readLegacyLocalCategories(currentBooks) {
+      let saved = [];
+      try {
+        const raw = localStorage.getItem(CATEGORY_STORAGE_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed)) saved = parsed;
+        }
+      } catch {}
+      const bookCats = currentBooks.flatMap(b => normalizeBookCategories(b));
+      return [...new Set([...DEFAULT_CATEGORIES, ...saved, ...bookCats].map(c => String(c || "").trim()).filter(Boolean))];
+    }
+
+    async function persistBooksAsync() {
+      if (idbInstance) {
+        await writeBooksToIDB(idbInstance, books);
+        return;
+      }
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(books));
+    }
+
+    async function persistCategoriesAsync() {
+      if (idbInstance) {
+        await writeCategoriesToIDB(idbInstance, categories);
+      }
+      try {
+        localStorage.setItem(CATEGORY_STORAGE_KEY, JSON.stringify(categories));
+      } catch {}
+    }
 
     function loadInitialThemePreference() {
       try {
@@ -1619,51 +1737,6 @@
         notes: String(rest.notes || ""),
         updatedAt: rest.updatedAt || new Date().toISOString()
       };
-    }
-
-    function loadInitialBooks() {
-      for (const key of [STORAGE_KEY, ...LEGACY_KEYS]) {
-        try {
-          const raw = localStorage.getItem(key);
-          if (!raw) continue;
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) {
-            const normalized = parsed.map(normalizeSingleBookRecord).filter(b => b.title);
-            if (key !== STORAGE_KEY) {
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(normalized));
-            }
-            return normalized;
-          }
-        } catch {}
-      }
-      return [];
-    }
-
-    function loadInitialCategories() {
-      let saved = [];
-      try {
-        const raw = localStorage.getItem(CATEGORY_STORAGE_KEY);
-        if (raw) {
-          const parsed = JSON.parse(raw);
-          if (Array.isArray(parsed)) saved = parsed;
-        }
-      } catch {}
-
-      const bookCats = books.flatMap(b => normalizeBookCategories(b));
-      const merged = [...DEFAULT_CATEGORIES, ...saved, ...bookCats]
-        .map(c => String(c || "").trim())
-        .filter(Boolean);
-      const unique = [...new Set(merged)];
-      localStorage.setItem(CATEGORY_STORAGE_KEY, JSON.stringify(unique));
-      return unique;
-    }
-
-    function persist() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(books));
-    }
-
-    function persistCategories() {
-      localStorage.setItem(CATEGORY_STORAGE_KEY, JSON.stringify(categories));
     }
 
     function createBookId() {
@@ -1938,7 +2011,7 @@
         `<span>出版資訊：</span>${linked || "<strong>—</strong>"}`;
     }
 
-    function addCategory() {
+    async function addCategory() {
       const input = document.getElementById("newCategoryName");
       const name = input.value.trim();
       if (!name) {
@@ -1948,7 +2021,7 @@
       }
       if (!categories.includes(name)) {
         categories.push(name);
-        persistCategories();
+        await persistCategoriesAsync();
       }
       if (!selectedFormCategories.includes(name)) {
         selectedFormCategories.push(name);
@@ -1965,11 +2038,11 @@
       updateFormThumbPreview();
     }
 
-    function deleteCategory(name) {
+    async function deleteCategory(name) {
       if (!confirm(`刪除分類「${name}」？相關書目若無其他分類將歸入「未分類」。`)) return;
       categories = categories.filter(c => c !== name);
       if (!categories.includes("未分類")) categories.push("未分類");
-      persistCategories();
+      await persistCategoriesAsync();
 
       books = books.map(b => {
         const nextCats = normalizeBookCategories(b).filter(c => c !== name);
@@ -1980,7 +2053,7 @@
           category: finalCats.join(" / ")
         };
       });
-      persist();
+      await persistBooksAsync();
 
       selectedFormCategories = selectedFormCategories.filter(c => c !== name);
       renderCategoryControls();
@@ -2271,7 +2344,7 @@
       if (!keepToast) setToast("");
     }
 
-    function saveBook(e) {
+    async function saveBook(e) {
       if (e) e.preventDefault();
       const titleVal = document.getElementById("title").value.trim();
       if (!titleVal) {
@@ -2294,7 +2367,7 @@
       finalCats.forEach(c => {
         if (!categories.includes(c)) categories.push(c);
       });
-      persistCategories();
+      await persistCategoriesAsync();
 
       const links = [...document.querySelectorAll(".link-row")]
         .map(row => ({
@@ -2336,10 +2409,10 @@
       }
 
       try {
-        persist();
+        await persistBooksAsync();
       } catch {
         books = prevBooks;
-        setToast("本機儲存空間已滿，請先匯出 JSON", true);
+        setToast("儲存空間不足或寫入失敗，請先匯出 JSON", true);
         return;
       }
 
@@ -2359,7 +2432,7 @@
       cats.forEach(c => {
         if (!categories.includes(c)) categories.push(c);
       });
-      persistCategories();
+      persistCategoriesAsync();
 
       const imprint = parseLegacyImprint(b);
       selectedFormCategories = [...cats];
@@ -2395,12 +2468,19 @@
       window.scrollTo({ top: 0, behavior: "smooth" });
     }
 
-    function deleteBook(id) {
+    async function deleteBook(id) {
       const target = books.find(b => b.id === id);
       if (!target) return;
       if (!confirm(`確定刪除《${target.title}》？`)) return;
+      const prevBooks = [...books];
       books = books.filter(b => b.id !== id);
-      persist();
+      try {
+        await persistBooksAsync();
+      } catch {
+        books = prevBooks;
+        setToast("刪除寫入失敗", true);
+        return;
+      }
       closeBookModal();
       setToast(`已刪除：${target.title}`);
       renderBooks();
@@ -2702,13 +2782,14 @@
       const file = e.target.files?.[0];
       if (!file) return;
       const reader = new FileReader();
-      reader.onload = () => {
+      reader.onload = async () => {
         try {
           const parsed = JSON.parse(reader.result);
           const rawBooks = Array.isArray(parsed) ? parsed : (parsed && Array.isArray(parsed.books) ? parsed.books : null);
           if (!rawBooks) throw new Error("格式錯誤");
 
           const prevBooks = [...books];
+          const prevCategories = [...categories];
           let addedCount = 0;
           let overwrittenCount = 0;
 
@@ -2738,13 +2819,14 @@
           } else {
             categories = [...new Set([...categories, ...importedCats, "未分類"])];
           }
-          persistCategories();
 
           try {
-            persist();
+            await persistCategoriesAsync();
+            await persistBooksAsync();
           } catch {
             books = prevBooks;
-            setToast("本機儲存空間已滿，合併失敗", true);
+            categories = prevCategories;
+            setToast("本機儲存空間已滿或寫入失敗，合併已還原", true);
             return;
           }
 
@@ -2759,15 +2841,44 @@
       reader.readAsText(file);
     }
 
-    document.getElementById("title").addEventListener("input", updateFormThumbPreview);
-    document.getElementById("viewGridBtn").classList.toggle("active", viewMode === "grid");
-    document.getElementById("viewListBtn").classList.toggle("active", viewMode === "list");
+    async function initApp() {
+      try {
+        idbInstance = await openDatabase();
+        const idbBooks = await readAllBooksFromIDB(idbInstance);
+        const idbCats = await readCategoriesFromIDB(idbInstance);
 
-    setFormCreators([{ role: "作者", name: "" }]);
-    updateImprintPreview();
-    addLinkRow();
-    renderCategoryControls();
-    applyTheme();
+        if (idbBooks.length > 0) {
+          books = idbBooks.map(normalizeSingleBookRecord).filter(b => b.title);
+          categories = idbCats && idbCats.length
+            ? [...new Set([...DEFAULT_CATEGORIES, ...idbCats, ...books.flatMap(b => normalizeBookCategories(b))])]
+            : readLegacyLocalCategories(books);
+        } else {
+          const legacyBooks = readLegacyLocalBooks();
+          books = legacyBooks;
+          categories = readLegacyLocalCategories(books);
+          if (books.length > 0) {
+            await writeBooksToIDB(idbInstance, books);
+          }
+          await writeCategoriesToIDB(idbInstance, categories);
+        }
+      } catch {
+        idbInstance = null;
+        books = readLegacyLocalBooks();
+        categories = readLegacyLocalCategories(books);
+      }
+
+      document.getElementById("title").addEventListener("input", updateFormThumbPreview);
+      document.getElementById("viewGridBtn").classList.toggle("active", viewMode === "grid");
+      document.getElementById("viewListBtn").classList.toggle("active", viewMode === "list");
+
+      setFormCreators([{ role: "作者", name: "" }]);
+      updateImprintPreview();
+      addLinkRow();
+      renderCategoryControls();
+      applyTheme();
+    }
+
+    initApp();
   </script>
 </body>
 </html>
