@@ -424,6 +424,66 @@
       box-shadow: 0 0 0 3px var(--accent-soft);
     }
 
+    /* 書名重複提示卡 */
+    .dup-alert {
+      margin-top: 7px;
+      padding: 9px 11px;
+      border-radius: var(--radius-sm);
+      background: var(--warn-soft);
+      border: 1px solid rgba(138, 90, 20, 0.32);
+      font-size: 0.79rem;
+      color: var(--ink);
+      display: none;
+    }
+
+    .dup-alert.visible {
+      display: block;
+    }
+
+    .dup-alert-head {
+      font-weight: 700;
+      color: var(--warn);
+      margin-bottom: 5px;
+    }
+
+    .dup-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 4px 0;
+      border-top: 1px dashed var(--line);
+    }
+
+    .dup-item:first-of-type {
+      border-top: none;
+      padding-top: 0;
+    }
+
+    .dup-item-meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .dup-item-title {
+      font-weight: 600;
+      color: var(--ink);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .dup-item-sub {
+      font-size: 0.74rem;
+      color: var(--muted);
+    }
+
+    .dup-open-btn {
+      padding: 4px 8px;
+      font-size: 0.75rem;
+      flex-shrink: 0;
+    }
+
     textarea {
       min-height: 76px;
       resize: vertical;
@@ -542,7 +602,7 @@
       display: flex;
       flex-wrap: wrap;
       gap: 6px;
-      max-height: 144px;
+      max-height: 148px;
       overflow-y: auto;
       padding-right: 2px;
       scrollbar-width: none;
@@ -1164,7 +1224,8 @@
             <label class="field-title" for="title">
               <span>書名 <span class="req-star">*</span></span>
             </label>
-            <input type="text" id="title" required placeholder="完整書名（含副標）" />
+            <input type="text" id="title" required placeholder="完整書名（含副標）" oninput="onTitleInput()" />
+            <div id="duplicateAlertBox" class="dup-alert" aria-live="polite"></div>
           </div>
 
           <div class="field">
@@ -1199,7 +1260,7 @@
         <div class="form-section">
           <div class="section-label">分類、版次與館藏</div>
           <div class="field">
-            <label class="field-title"><span>分類標籤（可複選）</span></label>
+            <label class="field-title"><span>分類標籤（可複選・固定排序）</span></label>
             <div class="cat-manager">
               <div class="cat-top-bar">
                 <input type="text" id="newCategoryName" placeholder="新增分類..." onkeydown="if(event.key==='Enter'){event.preventDefault();addCategory();}" />
@@ -1397,6 +1458,19 @@
 
     const systemDarkMedia = window.matchMedia && window.matchMedia("(prefers-color-scheme: dark)");
 
+    function sortCategoriesFixed(list) {
+      const unique = [...new Set((list || []).map(c => String(c || "").trim()).filter(Boolean))];
+      const baseIndex = new Map(DEFAULT_CATEGORIES.map((c, idx) => [c, idx]));
+      return unique.sort((a, b) => {
+        if (a === "未分類") return 1;
+        if (b === "未分類") return -1;
+        const ia = baseIndex.has(a) ? baseIndex.get(a) : 999;
+        const ib = baseIndex.has(b) ? baseIndex.get(b) : 999;
+        if (ia !== ib) return ia - ib;
+        return a.localeCompare(b, "zh-Hant");
+      });
+    }
+
     function openDatabase() {
       return new Promise((resolve, reject) => {
         if (!("indexedDB" in window)) {
@@ -1489,7 +1563,7 @@
         }
       } catch {}
       const bookCats = currentBooks.flatMap(b => normalizeBookCategories(b));
-      return [...new Set([...DEFAULT_CATEGORIES, ...saved, ...bookCats].map(c => String(c || "").trim()).filter(Boolean))];
+      return sortCategoriesFixed([...DEFAULT_CATEGORIES, ...saved, ...bookCats]);
     }
 
     async function persistBooksAsync() {
@@ -1501,6 +1575,7 @@
     }
 
     async function persistCategoriesAsync() {
+      categories = sortCategoriesFixed(categories);
       if (idbInstance) {
         await writeCategoriesToIDB(idbInstance, categories);
       }
@@ -1591,13 +1666,10 @@
 
     function normalizeBookCategories(book) {
       if (Array.isArray(book.categories) && book.categories.length) {
-        return [...new Set(book.categories.map(c => String(c || "").trim()).filter(Boolean))];
+        return sortCategoriesFixed(book.categories);
       }
       if (typeof book.category === "string" && book.category.trim()) {
-        return book.category
-          .split(/[,，/／、]+/)
-          .map(c => c.trim())
-          .filter(Boolean);
+        return sortCategoriesFixed(book.category.split(/[,，/／、]+/));
       }
       return ["未分類"];
     }
@@ -1783,6 +1855,59 @@
 
     function normalizeTitleKey(title) {
       return String(title || "").trim().toLowerCase().replace(/\s+/g, "");
+    }
+
+    function findExistingDuplicatesByTitle(rawTitle, ignoreId = "") {
+      const key = normalizeTitleKey(rawTitle);
+      if (!key || key.length < 2) return [];
+      const exactMatches = books.filter(b => b.id !== ignoreId && normalizeTitleKey(b.title) === key);
+      if (exactMatches.length) return exactMatches.slice(0, 4);
+      if (key.length >= 3) {
+        return books
+          .filter(b => {
+            if (b.id === ignoreId) return false;
+            const otherKey = normalizeTitleKey(b.title);
+            return otherKey.includes(key) || key.includes(otherKey);
+          })
+          .slice(0, 4);
+      }
+      return [];
+    }
+
+    function renderDuplicateAlert() {
+      const alertBox = document.getElementById("duplicateAlertBox");
+      const rawTitle = document.getElementById("title").value.trim();
+      const editId = document.getElementById("editId").value;
+      const matches = findExistingDuplicatesByTitle(rawTitle, editId);
+
+      if (!matches.length) {
+        alertBox.classList.remove("visible");
+        alertBox.innerHTML = "";
+        return;
+      }
+
+      alertBox.classList.add("visible");
+      alertBox.innerHTML = `
+        <div class="dup-alert-head">書庫中已有相符書目（${matches.length} 筆），可先檢視是否已收錄：</div>
+        ${matches.map(m => {
+          const authorLabel = m.author || formatCreatorsDisplay(m.creators);
+          const sub = [m.status, authorLabel, m.location ? `架位：${m.location}` : ""].filter(Boolean).join("・");
+          return `
+            <div class="dup-item">
+              <div class="dup-item-meta">
+                <div class="dup-item-title">${escapeHTML(m.title)}</div>
+                <div class="dup-item-sub">${escapeHTML(sub || "已建檔")}</div>
+              </div>
+              <button type="button" class="dup-open-btn" onclick="openBookModal('${escapeAttr(m.id)}')">查看</button>
+            </div>
+          `;
+        }).join("")}
+      `;
+    }
+
+    function onTitleInput() {
+      updateFormThumbPreview();
+      renderDuplicateAlert();
     }
 
     function findMatchingBookIndex(existingList, incomingBook) {
@@ -2073,11 +2198,13 @@
     }
 
     function renderCategoryControls(rebuildFilterSelect = true) {
+      categories = sortCategoriesFixed(categories);
+
       if (rebuildFilterSelect) {
         const filterSelect = document.getElementById("filterCategory");
         const currentFilter = filterSelect.value;
         const allBookCats = books.flatMap(b => normalizeBookCategories(b));
-        const filterCats = [...new Set([...categories, ...allBookCats])];
+        const filterCats = sortCategoriesFixed([...categories, ...allBookCats]);
         filterSelect.innerHTML =
           `<option value="">全部分類</option>` +
           filterCats.map(c => `<option value="${escapeAttr(c)}">${escapeHTML(c)}</option>`).join("");
@@ -2112,8 +2239,9 @@
         }).join("");
       }
 
-      const summaryText = selectedFormCategories.length
-        ? selectedFormCategories.join("、")
+      const orderedSelected = sortCategoriesFixed(selectedFormCategories);
+      const summaryText = orderedSelected.length
+        ? orderedSelected.join("、")
         : "未指定";
       document.getElementById("selectedCategorySummary").textContent = `已選：${summaryText}`;
     }
@@ -2180,7 +2308,9 @@
       const customThumb = document.getElementById("thumbnailDataUrl").value.trim();
       const title = document.getElementById("title").value.trim();
       const authorLabel = formatCreatorsDisplay(getFormCreators());
-      const catLabel = selectedFormCategories.length ? selectedFormCategories.join(" / ") : "未分類";
+      const catLabel = sortCategoriesFixed(selectedFormCategories).length
+        ? sortCategoriesFixed(selectedFormCategories).join(" / ")
+        : "未分類";
       const previewEl = document.getElementById("formThumbPreview");
       const toggleBtn = document.getElementById("toggleThumbModeBtn");
       const hintEl = document.getElementById("thumbStatusHint");
@@ -2340,6 +2470,7 @@
       document.getElementById("linksContainer").innerHTML = "";
       addLinkRow();
       renderCategoryControls();
+      renderDuplicateAlert();
       updateFormThumbPreview();
       if (!keepToast) setToast("");
     }
@@ -2361,7 +2492,7 @@
       const publisherName = document.getElementById("publisherName").value.trim();
       const publishYear = document.getElementById("publishYear").value.trim();
       const imprintLabel = formatImprintDisplay(publisherName, publishYear);
-      const finalCats = selectedFormCategories.length ? [...selectedFormCategories] : ["未分類"];
+      const finalCats = sortCategoriesFixed(selectedFormCategories.length ? selectedFormCategories : ["未分類"]);
       const categoryLabel = finalCats.join(" / ");
 
       finalCats.forEach(c => {
@@ -2462,6 +2593,7 @@
       }
 
       renderCategoryControls();
+      renderDuplicateAlert();
       updateFormThumbPreview();
       setToast(`編輯中：${b.title}`);
       document.getElementById("formCard").scrollTo({ top: 0, behavior: "smooth" });
@@ -2482,6 +2614,7 @@
         return;
       }
       closeBookModal();
+      renderDuplicateAlert();
       setToast(`已刪除：${target.title}`);
       renderBooks();
     }
@@ -2765,7 +2898,7 @@
       const payload = {
         version: 4,
         exportedAt: new Date().toISOString(),
-        categories,
+        categories: sortCategoriesFixed(categories),
         books
       };
       const blob = new Blob([JSON.stringify(payload, null, 2)], { type: "application/json" });
@@ -2815,9 +2948,9 @@
           const importedCats = books.flatMap(b => normalizeBookCategories(b));
           if (parsed && !Array.isArray(parsed) && Array.isArray(parsed.categories)) {
             const fileCats = parsed.categories.map(c => String(c || "").trim()).filter(Boolean);
-            categories = [...new Set([...categories, ...fileCats, ...importedCats, "未分類"])];
+            categories = sortCategoriesFixed([...categories, ...fileCats, ...importedCats, "未分類"]);
           } else {
-            categories = [...new Set([...categories, ...importedCats, "未分類"])];
+            categories = sortCategoriesFixed([...categories, ...importedCats, "未分類"]);
           }
 
           try {
@@ -2830,6 +2963,7 @@
             return;
           }
 
+          renderDuplicateAlert();
           renderBooks();
           setToast(`比對完成：新增 ${addedCount} 筆、覆蓋 ${overwrittenCount} 筆`);
         } catch {
@@ -2850,7 +2984,7 @@
         if (idbBooks.length > 0) {
           books = idbBooks.map(normalizeSingleBookRecord).filter(b => b.title);
           categories = idbCats && idbCats.length
-            ? [...new Set([...DEFAULT_CATEGORIES, ...idbCats, ...books.flatMap(b => normalizeBookCategories(b))])]
+            ? sortCategoriesFixed([...DEFAULT_CATEGORIES, ...idbCats, ...books.flatMap(b => normalizeBookCategories(b))])
             : readLegacyLocalCategories(books);
         } else {
           const legacyBooks = readLegacyLocalBooks();
@@ -2867,7 +3001,6 @@
         categories = readLegacyLocalCategories(books);
       }
 
-      document.getElementById("title").addEventListener("input", updateFormThumbPreview);
       document.getElementById("viewGridBtn").classList.toggle("active", viewMode === "grid");
       document.getElementById("viewListBtn").classList.toggle("active", viewMode === "list");
 
